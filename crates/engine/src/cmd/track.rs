@@ -491,7 +491,9 @@ fn new_track_row(e: &mut Engine, p: &Value, inputs: &mut NewTrackInputs) -> Resu
                 t.ticks_timebase = tb;
             }
             if kind == TrackKind::Instrument {
-                t.instrument = Some(orion_model::Insert::new(instrument.clone().unwrap_or_else(|| "subtractive_synth".into())));
+                // With the pack its synth isn't offered: the track waits for the instrument that is chosen.
+                let first = instrument.clone().or_else(|| (!crate::pack::in_use()).then(|| "subtractive_synth".to_owned()));
+                t.instrument = first.map(orion_model::Insert::new);
             }
             // A new Aux is usually an effect return or a submix: a solo elsewhere keeps it audible.
             t.mixer.solo_safe = kind == TrackKind::Aux;

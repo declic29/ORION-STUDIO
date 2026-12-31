@@ -119,8 +119,9 @@ pub const MENUS: &[(&str, &[PackPlugin])] = &[
     ),
 ];
 
-/// The built-in effects they stand in for. What they don't replace stays: RELAY, the utilities, dither, and the
-/// instruments, among them the sampler that plays what is dropped on an instrument track.
+/// The built-in plug-ins from before the pack, which are no longer offered beside it: those left are RELAY, the preamp, the
+/// guitar rig and Daft Mug. The app still uses some of them itself: a sampler plays what is dropped on an instrument track,
+/// and a synth what is in a MIDI file that is imported.
 const REPLACED: &[&str] = &[
     "eq_1band",
     "eq_7band",
@@ -146,6 +147,16 @@ const REPLACED: &[&str] = &[
     "rectifier",
     "subharmonic",
     "pitch_shifter",
+    "time_shift",
+    "gain",
+    "trim",
+    "invert",
+    "dc_offset_removal",
+    "signal_generator",
+    "dither",
+    "subtractive_synth",
+    "drum_synth",
+    "sampler",
 ];
 
 static IN_USE: OnceLock<Vec<PathBuf>> = OnceLock::new();
@@ -186,6 +197,13 @@ pub fn built_ins() -> impl Iterator<Item = &'static PluginInfo> {
     orion_dsp::plugins().iter().copied().filter(move |p| all || !REPLACED.contains(&p.id))
 }
 
+/// Those of [`built_ins`] that the pack's own menus don't hold.
+pub fn built_ins_beside_menus() -> impl Iterator<Item = &'static PluginInfo> {
+    let pack = in_use();
+    let held = |id: &str| MENUS.iter().flat_map(|(_, list)| *list).any(|p| matches!(p.found, Found::BuiltIn(own) if own == id));
+    built_ins().filter(move |p| !pack || !held(p.id))
+}
+
 /// Whether a scan has read what is there to find `p` in, and its id if it was.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Installed {
@@ -219,8 +237,10 @@ mod tests {
     #[test]
     fn what_is_replaced_is_built_in_and_the_menus_hold_each_plug_in_once() {
         for id in REPLACED {
-            assert!(orion_dsp::plugin_info(id).is_some_and(|p| !p.is_instrument), "{id}");
+            assert!(orion_dsp::plugin_info(id).is_some(), "{id}");
         }
+        let left: Vec<&str> = orion_dsp::plugins().iter().map(|p| p.id).filter(|id| !REPLACED.contains(id)).collect();
+        assert_eq!(left, ["valvra", "guitar_rig", "relay", "daft_mug"]);
         let all: Vec<&PackPlugin> = MENUS.iter().flat_map(|(_, l)| *l).collect();
         assert_eq!(all.len(), 19);
         let sampler = all.iter().find(|p| p.kind == Kind::Instrument).unwrap();

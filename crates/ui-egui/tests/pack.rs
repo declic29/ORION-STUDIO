@@ -29,7 +29,13 @@ fn the_pack_is_offered_and_the_effects_it_replaces_are_not() {
     app.run("edit.select", json!({"tracks": ["Voice"]})).unwrap();
     let listed = app.run("plugins.list", json!({})).unwrap().to_string();
     assert!(!listed.contains("\"cleanq\"") && !listed.contains("\"room_reverb\""));
-    assert!(listed.contains("\"relay\"") && listed.contains("\"dither\"") && listed.contains("\"sampler\""));
+    assert!(listed.contains("\"relay\"") && listed.contains("\"daft_mug\""));
+    for id in ["dither", "gain", "trim", "sampler", "subtractive_synth", "drum_synth", "signal_generator"] {
+        assert!(!listed.contains(&format!("\"{id}\"")), "{id}");
+    }
+    app.run("track.new", json!({"name": "Keys", "kind": "instrument"})).unwrap();
+    assert!(app.engine.session().tracks[1].instrument.is_none(), "it waits for an instrument");
+    app.run("edit.select", json!({"tracks": ["Voice"]})).unwrap();
     // A session that has one still plays it.
     app.run("mix.insert", json!({"track": "Voice", "slot": 0, "plugin": "compressor"})).unwrap();
     let mut h = Harness::builder().with_context_setup(orion_ui_egui::framework::install_headless).with_size(vec2(1600.0, 1000.0)).build_ui_state(

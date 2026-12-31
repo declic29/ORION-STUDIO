@@ -95,9 +95,8 @@ Tout est prêt à l'emploi, sans plug-in à acheter.
 | **Analyse** | Mesure de loudness, analyseur de spectre, stéréoscope |
 | **Tranche de console** | Préampli et coloration de console sur chaque piste |
 | **Guitare et basse** | Orion Guitar : pédales, amplis, baffles et accordeur |
-| **Instruments** | Daft Mug (sampler à seize pads), sampler, synthé soustractif, synthé de batterie |
+| **Instrument** | Daft Mug, sampler à seize pads |
 | **Matériel externe** | RELAY, pour insérer un vrai compresseur ou une vraie réverbération dans une piste |
-| **Utilitaires** | Gain, trim, inversion de polarité, décalage temporel, suppression de l'offset DC, générateur de signal, dither |
 
 Les effets d'égalisation, de dynamique, d'espace, de modulation, de hauteur et d'analyse sont les plug-ins libres de
 [hamelatoire](https://github.com/hamelatoire-plugins) (GPL-3.0), adaptés pour Orion-Studio et placés dans un dossier

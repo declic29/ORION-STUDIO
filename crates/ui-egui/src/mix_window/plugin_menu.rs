@@ -1,6 +1,6 @@
 use super::modifiers::{ALL_TRACKS, SELECTED_TRACKS};
 use super::{Color32, Rect, SoundApp, TrackId, TrackKind, Ui, built_in_text, json, pos2, vec2};
-use orion_engine::pack::{Kind, built_ins};
+use orion_engine::pack::{Kind, built_ins, built_ins_beside_menus};
 
 /// An insert's menu: a search field that takes typing at once, then (until something is typed)
 /// Bypass, removal, moving and copying, and the plugins by category and format. On an instrument
@@ -80,14 +80,14 @@ pub(super) fn plugin_menu_with_search(app: &mut SoundApp, ui: &mut Ui, id: Track
         return;
     }
     let mut cats: Vec<orion_dsp::Category> = Vec::new();
-    for p in built_ins() {
+    for p in built_ins_beside_menus() {
         if !p.is_instrument && !marks.hidden(p.id) && !cats.contains(&p.category) {
             cats.push(p.category);
         }
     }
     for c in cats {
         ui.menu_button(crate::localization::text(&format!("{c:?}")).to_owned(), |ui| {
-            for p in built_ins().filter(|p| p.category == c && !p.is_instrument && !marks.hidden(p.id)) {
+            for p in built_ins_beside_menus().filter(|p| p.category == c && !p.is_instrument && !marks.hidden(p.id)) {
                 if ui.button(built_in_text(p, p.name)).clicked() {
                     pick_insert(app, ui, id, slot, p.id);
                 }
@@ -390,13 +390,15 @@ pub fn instrument_menu(app: &mut SoundApp, ui: &mut Ui, id: TrackId) {
         ui.separator();
     }
     let mut picked = favorites(ui, &marks, true);
-    ui.menu_button(crate::localization::text("Built-in"), |ui| {
-        for p in built_ins().filter(|p| p.is_instrument && !marks.hidden(p.id)) {
-            if ui.button(built_in_text(p, p.name)).clicked() {
-                picked = Some(p.id.to_string());
+    if built_ins_beside_menus().any(|p| p.is_instrument) {
+        ui.menu_button(crate::localization::text("Built-in"), |ui| {
+            for p in built_ins().filter(|p| p.is_instrument && !marks.hidden(p.id)) {
+                if ui.button(built_in_text(p, p.name)).clicked() {
+                    picked = Some(p.id.to_string());
+                }
             }
-        }
-    });
+        });
+    }
     if orion_engine::pack::in_use()
         && let Some(p) = crate::pack::menus(ui, |kind| kind == Kind::Instrument)
     {

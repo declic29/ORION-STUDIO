@@ -25,7 +25,7 @@ Plugins, in the insert and instrument menus and in the plug-in panels. They are 
   `cargo build --release --lib` (`-Zbuild-std --target x86_64-pc-windows-gnu` for Windows from Linux); the library, renamed
   to `.clap`, goes in the folder `plug-ins`.
 - **The built-in effects** they replace are no longer offered, but are still there: sessions that use them sound as they
-  did, and clip effects and the console color use some of them. RELAY, the utilities, dither and the built-in
+  did, and clip effects and the console color use some of them. RELAY, the preamp, the guitar rig and Daft Mug are the only built-in
   instruments are still offered.
 - Without the folder `plug-ins` (a copy built from the repository), and in the web build, tests and the CLI, the built-in
   ones are offered.
