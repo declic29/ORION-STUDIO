@@ -29,7 +29,7 @@ fn harness(window: MainWindow) -> Harness<'static, SoundApp> {
 }
 
 fn send_slots(h: &Harness<'_, SoundApp>, track: &str) -> usize {
-    ('A'..='J').filter(|letter| h.query_by_label_contains(&format!("Send {letter} for {track}")).is_some()).count()
+    (1..=10).filter(|letter| h.query_by_label_contains(&format!("Send {letter} for {track}")).is_some()).count()
 }
 
 #[test]

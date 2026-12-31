@@ -8,6 +8,23 @@ struct Scrub {
     siblings: Vec<TrackId>,
 }
 
+/// The window of an effect that draws all of its own.
+type Whole = fn(&mut SoundApp, &mut egui::Ui, TrackId, usize, &orion_model::Insert);
+
+/// Its size and what draws it, for the effects that have one like that.
+fn whole(info: &orion_dsp::PluginInfo) -> Option<(egui::Vec2, Whole)> {
+    use super::{guests, space_verb, valvra};
+    use orion_dsp::PluginView;
+    Some(match info.view()? {
+        PluginView::SpaceVerb => (space_verb::SIZE, space_verb::show),
+        PluginView::TubeChannel => (guests::tube::SIZE, guests::tube::show),
+        PluginView::Voice => (guests::voice::SIZE, guests::voice::show),
+        PluginView::Mastering => (guests::mastering::SIZE, guests::mastering::show),
+        PluginView::Valvra => (valvra::SIZE, valvra::show),
+        _ => return None,
+    })
+}
+
 /// The setting of a track's MIDI channel (see [`orion_mix::midi_channel_key`]).
 fn channel_of(app: &SoundApp, tid: TrackId) -> u8 {
     app.engine.session().edit.value(&orion_mix::midi_channel_key(tid), 0.0).clamp(0.0, f64::from(orion_mix::MPE_CHANNEL)) as u8
@@ -266,12 +283,11 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
         let focus_into = app.ui.plugin_window_focus.into == Some(at);
         let mut open = true;
         let width = match info.view() {
+            Some(_) if let Some((size, _)) = whole(info) => size.x + 24.0,
             Some(orion_dsp::PluginView::CleanQ) => super::cleanq_editor::SIZE.x + 20.0,
             Some(orion_dsp::PluginView::Relay) => super::relay_window::WIDTH,
             Some(orion_dsp::PluginView::DaftMug) => super::daft_mug::SIZE.x + 20.0,
-            Some(orion_dsp::PluginView::Valvra) => super::valvra::SIZE.x + 20.0,
             Some(orion_dsp::PluginView::Guitar) => super::guitar::SIZE.x + 20.0,
-            Some(orion_dsp::PluginView::SpaceVerb) => super::space_verb::SIZE.x + 24.0,
             Some(_) => 560.0,
             None => 340.0,
         };
@@ -294,11 +310,8 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
         if info.id == orion_dsp::plugins::guitar::ID {
             window = window.default_height((super::guitar::SIZE.y + 76.0).min(ctx.content_rect().height() - 60.0));
         }
-        if info.id == orion_dsp::plugins::space_verb::ID {
-            window = window.default_height((super::space_verb::SIZE.y + 92.0).min(ctx.content_rect().height() - 60.0));
-        }
-        if info.id == orion_dsp::plugins::valvra::ID {
-            window = window.default_height((super::valvra::SIZE.y + 76.0).min(ctx.content_rect().height() - 60.0));
+        if let Some((size, _)) = whole(info) {
+            window = window.default_height((size.y + 92.0).min(ctx.content_rect().height() - 60.0));
         }
         // EQ 7-Band has every control on show, so its window opens wide enough for them, and stays so when it takes the
         // place of a smaller one; a screen with less room scrolls them.
@@ -465,6 +478,10 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
                 super::impulse_window::impulse_strip(app, ui, tid, slot, &ins);
                 ui.add_space(4.0);
             }
+            if let Some((_, show)) = whole(info).filter(|_| !instrument) {
+                show(app, ui, tid, slot, &ins);
+                return;
+            }
             match info.view() {
                 // CleanQ's own editor, alone: its top bar, graph and band cards reach every
                 // parameter (and `mix.insert_params` does headlessly), so no generic list.
@@ -482,14 +499,6 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
                 }
                 Some(orion_dsp::PluginView::Guitar) if !instrument => {
                     super::guitar::show(app, ui, tid, slot, &ins);
-                    return;
-                }
-                Some(orion_dsp::PluginView::SpaceVerb) if !instrument => {
-                    super::space_verb::show(app, ui, tid, slot, &ins);
-                    return;
-                }
-                Some(orion_dsp::PluginView::Valvra) if !instrument => {
-                    super::valvra::show(app, ui, tid, slot, &ins);
                     return;
                 }
                 // The response with a node per band; the parameter list stays below it.

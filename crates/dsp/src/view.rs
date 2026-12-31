@@ -25,6 +25,12 @@ pub enum PluginView {
     Guitar,
     /// Space Verb's own window: the picture of its decay and the settings of its space.
     SpaceVerb,
+    /// Tube Channel's own window: its four sections with their curves.
+    TubeChannel,
+    /// This Is The Voice's own window: its chain from left to right.
+    Voice,
+    /// The mastering chain's own window: the equalizer, the modules in their order and the loudness.
+    Mastering,
 }
 
 /// An equalizer's response and its bands.

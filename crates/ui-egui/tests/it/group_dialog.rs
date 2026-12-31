@@ -121,7 +121,7 @@ fn group_dialog_attributes_choose_what_the_group_links() {
     h.run_steps(3);
     // Every track control has a named checkbox, and the defaults start ticked. The inserts and sends have none.
     for a in orion_engine::cmd::GROUP_ATTRIBUTES {
-        let name = a.slot.map_or(a.label.to_string(), |s| a.label.replace("{}", &char::from(b'A' + s as u8).to_string()));
+        let name = a.slot.map_or(a.label.to_string(), |s| a.label.replace("{}", &(s + 1).to_string()));
         if a.slot.is_some() {
             assert!(h.query_by_role_and_label(Role::CheckBox, &name).is_none(), "`{name}` isn't offered");
             continue;

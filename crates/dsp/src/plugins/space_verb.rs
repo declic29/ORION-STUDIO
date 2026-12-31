@@ -2,12 +2,11 @@
 //! `orion-space-verb`). The parameters are its own, all of them for every space: a space uses those it has.
 
 use crate::params::{Params, choice, lin, log, param_plumbing, toggle};
+use crate::plugins::live::Live;
 use crate::util::{frames_in, sane_channels, sane_sr};
 use crate::{Category, ParamInfo, Plugin, PluginInfo, Unit};
-use orion_space_verb::view::visual::{F_MAX, F_MIN, NF};
 use orion_space_verb::{Engine, Mode, ParamId, tail_seconds};
-use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::Arc;
 
 pub use orion_space_verb as space;
 
@@ -82,91 +81,6 @@ pub static INFO: PluginInfo = PluginInfo {
     audiosuite: true,
 };
 
-/// Samples kept for the window's picture of the sound.
-const HEARD: usize = 2048;
-
-/// One playing instance as its window sees it.
-pub struct Live {
-    track: AtomicU64,
-    slot: AtomicUsize,
-    rate: AtomicU32,
-    /// The loudest sample of each side since the window last looked.
-    peak: [AtomicU32; 2],
-    heard: Box<[AtomicU32]>,
-    written: AtomicUsize,
-}
-
-static PLAYING: Mutex<Vec<Weak<Live>>> = Mutex::new(Vec::new());
-
-/// The one playing in a slot of a track, if one is.
-pub fn live(track: u64, slot: usize) -> Option<Arc<Live>> {
-    let all = PLAYING.lock().unwrap_or_else(PoisonError::into_inner);
-    let here = |l: &Arc<Live>| l.track.load(Ordering::Relaxed) == track && l.slot.load(Ordering::Relaxed) == slot;
-    all.iter().rev().filter_map(Weak::upgrade).find(here)
-}
-
-impl Live {
-    fn new() -> Arc<Self> {
-        Arc::new(Self {
-            track: AtomicU64::new(u64::MAX),
-            slot: AtomicUsize::new(usize::MAX),
-            rate: AtomicU32::new(48_000f32.to_bits()),
-            peak: [AtomicU32::new(0), AtomicU32::new(0)],
-            heard: (0..HEARD).map(|_| AtomicU32::new(0)).collect(),
-            written: AtomicUsize::new(0),
-        })
-    }
-
-    fn register(self: &Arc<Self>) {
-        let mut all = PLAYING.lock().unwrap_or_else(PoisonError::into_inner);
-        all.retain(|l| l.strong_count() > 0);
-        if !all.iter().any(|l| std::ptr::eq(l.as_ptr(), Arc::as_ptr(self))) {
-            all.push(Arc::downgrade(self));
-        }
-    }
-
-    /// The loudest sample of each side since this was last asked, in dB.
-    pub fn take_peaks(&self) -> [f32; 2] {
-        [0, 1].map(|i: usize| crate::gain_to_db(f32::from_bits(self.peak[i].swap(0, Ordering::Relaxed))))
-    }
-
-    /// How loud what came out last is at each of the picture's frequencies, in dB, the high ones raised by 3 dB an octave.
-    pub fn spectrum(&self) -> [f32; NF] {
-        let at = self.written.load(Ordering::Relaxed);
-        let heard: Vec<f32> = (0..HEARD).map(|i| f32::from_bits(self.heard[(at + i) % HEARD].load(Ordering::Relaxed))).collect();
-        let bins = crate::spectrum::magnitude_db(&heard, HEARD);
-        let per_hz = HEARD as f32 / f32::from_bits(self.rate.load(Ordering::Relaxed)).max(1.0);
-        let hz = |i: f32| F_MIN * (F_MAX / F_MIN).powf(i / (NF - 1) as f32);
-        std::array::from_fn(|i| {
-            let (from, to) = (hz(i as f32 - 0.5) * per_hz, hz(i as f32 + 0.5) * per_hz);
-            let bin = |b: f32| bins.get(b as usize).copied().unwrap_or(crate::MIN_DB);
-            let db = if to - from < 1.0 {
-                // Between two bins.
-                let b = hz(i as f32) * per_hz;
-                bin(b) + (bin(b + 1.0) - bin(b)) * b.fract()
-            } else {
-                (from as usize..=to as usize).map(|b| bin(b as f32)).fold(crate::MIN_DB, f32::max)
-            };
-            db + 3.0 * (hz(i as f32) / 1000.0).log2()
-        })
-    }
-
-    fn put(&self, left: &[f32], right: &[f32]) {
-        for (peak, side) in self.peak.iter().zip([left, right]) {
-            let now = side.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-            if now > f32::from_bits(peak.load(Ordering::Relaxed)) {
-                peak.store(now.to_bits(), Ordering::Relaxed);
-            }
-        }
-        let mut at = self.written.load(Ordering::Relaxed);
-        for (l, r) in left.iter().zip(right) {
-            self.heard[at % HEARD].store((0.5 * (l + r)).to_bits(), Ordering::Relaxed);
-            at = (at + 1) % HEARD;
-        }
-        self.written.store(at, Ordering::Relaxed);
-    }
-}
-
 /// The engine of one pair of channels, and what it reads and writes beside them.
 struct Pair {
     engine: Engine,
@@ -192,7 +106,7 @@ impl Default for SpaceVerb {
 
 impl SpaceVerb {
     pub fn new() -> Self {
-        Self { p: Params::new(&PARAMS), pairs: Vec::new(), channels: 0, rate: 48_000.0, offline: false, live: Live::new() }
+        Self { p: Params::new(&PARAMS), pairs: Vec::new(), channels: 0, rate: 48_000.0, offline: false, live: Live::new(ID) }
     }
 
     fn update(&mut self) {
@@ -239,8 +153,7 @@ impl Plugin for SpaceVerb {
     }
 
     fn set_place(&mut self, track: u64, slot: usize) {
-        self.live.track.store(track, Ordering::Relaxed);
-        self.live.slot.store(slot, Ordering::Relaxed);
+        self.live.set_place(track, slot);
     }
 
     fn prepare(&mut self, sample_rate: f32, max_block: usize, channels: usize) {
@@ -255,7 +168,7 @@ impl Plugin for SpaceVerb {
         for pair in &mut self.pairs {
             pair.engine.activate(self.rate);
         }
-        self.live.rate.store(self.rate.to_bits(), Ordering::Relaxed);
+        self.live.set_rate(self.rate);
         if !self.offline {
             self.live.register();
         }
@@ -292,6 +205,7 @@ impl Plugin for SpaceVerb {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use crate::plugins::live::live;
     use orion_space_verb::params::{range, specs};
 
     #[test]
@@ -321,11 +235,11 @@ mod tests {
                 loud = io.iter().map(|c| c.iter().fold(0.0f32, |m, v| m.max(v.abs()))).fold(1.0, f32::min);
             }
             assert!(loud > 1e-5, "every one of {channels} channels rings: {loud}");
-            let seen = live(7, channels).unwrap();
+            let seen = live(ID, 7, channels).unwrap();
             assert!(seen.take_peaks()[0] > -80.0 && seen.take_peaks()[0] < -140.0);
-            assert!(seen.spectrum().iter().any(|v| *v > -100.0));
+            assert!(seen.spectrum::<96>([30.0, 18_000.0], 3.0).iter().any(|v| *v > -100.0));
         }
-        assert!(live(8, 2).is_none());
+        assert!(live(ID, 8, 2).is_none());
     }
 
     #[test]

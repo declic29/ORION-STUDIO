@@ -1,0 +1,21 @@
+[package]
+name = "orion-guests"
+description = "Effects of other authors played inside the app: Tube Channel, This Is The Voice and the mastering chain"
+version.workspace = true
+edition.workspace = true
+license = "AGPL-3.0-only"
+rust-version.workspace = true
+repository.workspace = true
+build = "build.rs"
+
+[build-dependencies]
+cc = "1.2"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

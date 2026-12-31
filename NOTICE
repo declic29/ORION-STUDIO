@@ -458,6 +458,22 @@ Sp9ceVerb, https://github.com/MistaMin/Sp9ceVerb, revision 22c8044811a27f9c61ed8
 MIT License, Copyright (c) 2026 Marcos Quirino Deida: crates/space-verb/LICENSE.
 
 --------------------------------------------------------------------------------
+Tube Channel (crates/guests/cpp/tube-channel)
+TubeChannel, https://github.com/MistaMin/TubeChannel, revision a35b63e9f58e707ed9f048e0806229d7d5a860dd
+MIT License, Copyright (c) 2026 Marcos Quirino Deida: crates/guests/cpp/tube-channel/LICENSE.
+
+--------------------------------------------------------------------------------
+This Is The Voice (crates/guests/cpp/this-is-the-voice)
+ThisIsTheVoice, https://github.com/pehadavid/ThisIsTheVoice, revision 7ea2a8022149816528eafac2d1b2e720932ac180
+MIT License, Copyright (c) 2026 Pierre-Alain David: crates/guests/cpp/this-is-the-voice/LICENSE.
+
+--------------------------------------------------------------------------------
+Mastering Studio (crates/guests/cpp/open-mastering)
+Open Mastering Studio, https://github.com/aloomens/open-mastering-studio, revision 10e0e997f4aabd33b1477e2f8ca617819e51072f
+GNU Affero General Public License, version 3: crates/guests/cpp/open-mastering/LICENSE. An app built with it is passed on under that
+licence, with its source.
+
+--------------------------------------------------------------------------------
 The guitar rig (crates/guitar/cpp/core)
 Effects of Soundshed Guitar, https://github.com/webprofusion/soundshed-guitar, revision de4a5994317000d4434b59ad9fa357297ec416cf
 GNU Affero General Public License, version 3: crates/guitar/LICENSE. An app built with it is passed on under that licence, with

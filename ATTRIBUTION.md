@@ -59,6 +59,7 @@ here. The subset uses default_fonts; the parent face uses monochrome_emoji_fonts
 | `assets/console/` (all files) | Images de fader, de bouton et de potard | fournies par le propriétaire d'Orion-Studio (declic29), détourées | Orion-Studio |
 | `assets/daft_mug/` (all files) | Fond et logo de Daft Mug, Oxy Gen Prod. | fournis par leur auteur, propriétaire d'Orion-Studio (<https://github.com/Tigroufou29/daft_mug>), réduits | Orion-Studio |
 | `crates/engrave/cpp/verovio/data/fonts/` (all files) | Leipzig (RISM Digital Center), Bravura (Steinberg Media Technologies), Tinos (Steve Matteson) | <https://github.com/rism-digital/verovio>, version 6.5.0 | SIL Open Font License 1.1 (`crates/engrave/cpp/verovio/data/fonts/Tinos-OFL.txt`; the music fonts name it in themselves) |
+| `assets/theme/` (all files) | Icônes du thème clair, sombre et automatique | images fournies par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/dashboard/` (all files) | Nom d'Orion Studio | tiré du modèle fourni par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/intro/` (all files) | Animation d'ouverture : fond, emblème et nom | images fournies par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/relay/relay-256.png` | Logo de RELAY | fourni par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |

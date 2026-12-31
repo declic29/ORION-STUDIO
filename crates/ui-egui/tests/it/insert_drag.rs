@@ -46,9 +46,9 @@ fn notice_saying<'h>(h: &'h Harness<'_, SoundApp>, why: &'h str) -> Option<egui_
     first
 }
 
-/// Insert `letter`'s slot on `track`'s strip.
-fn slot(h: &Harness<'_, SoundApp>, letter: char, track: &str) -> Rect {
-    h.get_by_label(&format!("Insert {letter} for {track}")).rect()
+/// Insert `number`'s slot on `track`'s strip.
+fn slot(h: &Harness<'_, SoundApp>, number: usize, track: &str) -> Rect {
+    h.get_by_label(&format!("Insert {number} for {track}")).rect()
 }
 
 /// Presses on `from` and moves onto `to` over a few frames, without releasing.
@@ -73,7 +73,7 @@ fn drop(h: &mut Harness<'_, SoundApp>, at: Rect) {
 fn dragging_an_insert_moves_it_to_another_tracks_slot_in_one_undo_step() {
     let mut h = mix();
     let (a, b) = (insert(&h, "Vox", 0), insert(&h, "Gtr", 1));
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Gtr"));
     drag(&mut h, from, to);
     drop(&mut h, to);
     assert_eq!(insert(&h, "Vox", 0), None);
@@ -87,7 +87,7 @@ fn dragging_an_insert_moves_it_to_another_tracks_slot_in_one_undo_step() {
 fn dragging_an_insert_moves_it_within_its_track() {
     let mut h = mix();
     let a = insert(&h, "Vox", 0);
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'D', "Vox"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 4, "Vox"));
     drag(&mut h, from, to);
     drop(&mut h, to);
     assert_eq!((insert(&h, "Vox", 0), insert(&h, "Vox", 3)), (None, a));
@@ -97,7 +97,7 @@ fn dragging_an_insert_moves_it_within_its_track() {
 fn alt_dragging_an_insert_copies_it() {
     let mut h = mix();
     let a = insert(&h, "Vox", 0);
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Gtr"));
     drag(&mut h, from, to);
     h.event(Event::ModifiersChanged(Modifiers::ALT));
     drop(&mut h, to);
@@ -110,7 +110,7 @@ fn alt_dragging_an_insert_copies_it() {
 fn escape_cancels_a_drag() {
     let mut h = mix();
     let (a, b) = (insert(&h, "Vox", 0), insert(&h, "Gtr", 1));
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Gtr"));
     drag(&mut h, from, to);
     h.key_press(Key::Escape);
     h.step();
@@ -123,7 +123,7 @@ fn escape_cancels_a_drag() {
 fn a_click_turns_the_insert_off_and_on_and_a_double_click_opens_it() {
     let mut h = mix();
     let a = insert(&h, "Vox", 0);
-    let here = slot(&h, 'A', "Vox");
+    let here = slot(&h, 1, "Vox");
     let vox = h.state().engine.session().track_by_name("Vox").unwrap().id;
     let click = |h: &mut Harness<'_, SoundApp>| {
         h.hover_at(here.center());
@@ -152,7 +152,7 @@ fn a_click_turns_the_insert_off_and_on_and_a_double_click_opens_it() {
 fn the_insert_menu_moves_and_copies_without_a_drag() {
     let mut h = mix();
     let a = insert(&h, "Vox", 0);
-    for (item, slot) in [("Copy to", 'C'), ("Move to", 'B')] {
+    for (item, slot) in [("Copy to", 3), ("Move to", 2)] {
         h.get_by_label("Insert 1 for Vox").click_secondary();
         h.run_steps(3);
         let menu = h.get_by_label(item).rect();
@@ -289,7 +289,7 @@ fn a_refused_drop_says_why_under_the_slot() {
     put_synth(&mut h, "Gtr", 0);
     h.run_steps(3);
     let before = insert(&h, "Vox", 2);
-    let (from, to) = (slot(&h, 'A', "Gtr"), slot(&h, 'C', "Vox"));
+    let (from, to) = (slot(&h, 1, "Gtr"), slot(&h, 3, "Vox"));
     drag(&mut h, from, to);
     drop(&mut h, to);
     assert_eq!(insert(&h, "Vox", 2), before, "nothing moves");
@@ -305,7 +305,7 @@ fn a_refused_drop_is_heard_once() {
     let mut h = mix();
     put_synth(&mut h, "Gtr", 0);
     h.run_steps(3);
-    let (from, to) = (slot(&h, 'A', "Gtr"), slot(&h, 'C', "Vox"));
+    let (from, to) = (slot(&h, 1, "Gtr"), slot(&h, 3, "Vox"));
     drag(&mut h, from, to);
     drop(&mut h, to);
     assert!(h.state().ui.status.contains("instrument slot"), "{}", h.state().ui.status);
@@ -319,7 +319,7 @@ fn a_refused_drop_is_heard_once() {
 fn a_move_is_announced() {
     let mut h = mix();
     let before = h.state().ui.announcements;
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Gtr"));
     drag(&mut h, from, to);
     drop(&mut h, to);
     let ui = &h.state().ui;
@@ -340,7 +340,7 @@ fn put_synth(h: &mut Harness<'_, SoundApp>, track: &str, slot: usize) {
 fn a_secondary_button_drag_moves_nothing() {
     let mut h = mix();
     let (a, b) = (insert(&h, "Vox", 0), insert(&h, "Gtr", 1));
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Gtr"));
     let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
     h.hover_at(from.center());
     h.step();
@@ -362,7 +362,7 @@ fn a_cmd_drag_moves_no_insert() {
     let mut h = mix();
     let plugin = |h: &Harness<'_, SoundApp>, t, k| insert(h, t, k).map(|i| (i.plugin, i.params));
     let (a, b) = (plugin(&h, "Vox", 0), plugin(&h, "Gtr", 1));
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Gtr"));
     let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::COMMAND };
     h.event(Event::ModifiersChanged(Modifiers::COMMAND));
     h.hover_at(from.center());
@@ -386,7 +386,7 @@ fn a_cmd_drag_moves_no_insert() {
 fn a_change_under_a_drag_moves_nothing() {
     let mut h = mix();
     let b = insert(&h, "Gtr", 1);
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Gtr"));
     drag(&mut h, from, to);
     h.state_mut().run("mix.insert", json!({"track": "Vox", "slot": "a", "plugin": "chorus"})).unwrap();
     drop(&mut h, to);
@@ -408,7 +408,7 @@ fn a_moved_kept_window_stays_kept() {
     h.state_mut().show_plugin_window((vox, 0), true);
     h.state_mut().show_plugin_window((gtr, 1), false);
     h.run_steps(2);
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'C', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 3, "Gtr"));
     drag(&mut h, from, to);
     drop(&mut h, to);
     let app = h.state();
@@ -424,7 +424,7 @@ fn a_menu_move_refused_onto_a_hidden_slot_says_why() {
     put_synth(&mut h, "Gtr", 0);
     h.run_steps(3);
     assert!(h.query_by_label("Insert 6 for Vox").is_none(), "F to J are hidden");
-    let source = slot(&h, 'A', "Gtr");
+    let source = slot(&h, 1, "Gtr");
     h.get_by_label("Insert 1 for Gtr").click_secondary();
     h.run_steps(3);
     let menu = h.get_by_label("Move to").rect();
@@ -448,7 +448,7 @@ fn an_undo_during_a_drag_moves_nothing() {
     h.state_mut().run("mix.insert", json!({"track": "Gtr", "slot": "c", "plugin": "chorus"})).unwrap();
     h.run_steps(2);
     let b = insert(&h, "Gtr", 1);
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Gtr"));
     drag(&mut h, from, to);
     h.state_mut().run("edit.undo", json!({})).unwrap();
     drop(&mut h, to);

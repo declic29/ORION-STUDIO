@@ -337,7 +337,7 @@ fn copy_to_send_leaves_a_track_without_that_send_alone() {
 
     let (before, steps) = (e.session_arc(), e.undo_history().len());
     let err = e.execute("automation.copy_to_send", &json!({"track": "Snare", "send": "c"})).unwrap_err().to_string();
-    assert!(err.contains("slot C"), "{err}");
+    assert!(err.contains("slot 3"), "{err}");
     assert_eq!((e.session_arc(), e.undo_history().len()), (before, steps));
 }
 

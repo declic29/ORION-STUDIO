@@ -73,7 +73,7 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
     let shown = crate::window_style::window(RichText::new(text("Appearance")).font(bold(13.0)))
         .id(egui::Id::unique("Appearance"))
         .open(&mut open)
-        .default_size(vec2(700.0, 540.0))
+        .default_size(vec2(720.0, 660.0))
         .min_size(vec2(520.0, 380.0))
         .resizable(true)
         .collapsible(false)

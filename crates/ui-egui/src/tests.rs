@@ -70,7 +70,7 @@ fn copy_to_send_says_how_many_tracks_it_left_out() {
         (json!(["Snare", "Kick"]), "1 track skipped: it has no Send 1"),
         (json!(["Snare"]), ""),
         (json!(["Snare", "Kick", "Bass"]), "2 tracks skipped: they have no Send 1"),
-        (json!(["Kick", "Bass"]), "none of the tracks has a send in slot A"),
+        (json!(["Kick", "Bass"]), "none of the tracks has a send in slot 1"),
     ] {
         let before = app.ui.announcements;
         let _ = app.run("automation.copy_to_send", json!({"tracks": tracks}));

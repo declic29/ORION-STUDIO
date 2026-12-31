@@ -246,8 +246,9 @@ mod tests {
 
     #[test]
     fn a_switch_and_a_tab_are_clicked_by_name() {
-        let mut h = Harness::new_ui_state(
+        let mut h = Harness::builder().with_context_setup(crate::framework::install_headless).build_ui_state(
             |ui, (on, tab): &mut (bool, usize)| {
+                crate::fonts::install(ui.ctx(), true);
                 body(ui, |ui| {
                     tabs(ui, tab, [(0, "One"), (1, "Two")], |_| false);
                     section(ui, "Card", |ui| {
@@ -259,9 +260,9 @@ mod tests {
             (false, 0),
         );
         h.get_by_label("Lamp").click();
-        h.run();
+        h.run_steps(3);
         h.get_by_label("Two").click();
-        h.run();
+        h.run_steps(3);
         assert_eq!(*h.state(), (true, 1));
     }
 }

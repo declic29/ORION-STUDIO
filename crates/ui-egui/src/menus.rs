@@ -473,6 +473,38 @@ fn add_insert_sections(roots: &mut [MenuNode]) {
     }
 }
 
+/// The key at the end of the menu bar that goes from the light look to the dark one, to the system's, and round again.
+fn theme_key(app: &mut SoundApp, ui: &mut egui::Ui) {
+    use crate::theme::ThemeMode;
+    let (file, name, next): (&[u8], &str, ThemeMode) = match app.ui.theme {
+        ThemeMode::Light => (include_bytes!("../../../assets/theme/light.png"), "Light look", ThemeMode::Dark),
+        ThemeMode::Dark => (include_bytes!("../../../assets/theme/dark.png"), "Dark look", ThemeMode::System),
+        ThemeMode::System => (include_bytes!("../../../assets/theme/system.png"), "Look of the system", ThemeMode::Light),
+    };
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(24.0, 20.0), egui::Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, crate::localization::text(name)));
+    if resp.hovered() {
+        ui.painter().rect_filled(r, 4.0, crate::theme::Tokens::current().button_hi);
+    }
+    let side = if resp.is_pointer_button_down_on() { 17.0 } else { 19.0 };
+    let icon = egui::Rect::from_center_size(r.center(), egui::Vec2::splat(side));
+    crate::dashboard::paint_picture(ui.painter(), name_of(app.ui.theme), file, icon, egui::Color32::WHITE);
+    show_focus(ui.painter(), r, &resp);
+    let tip = crate::localization::text("Click: light, dark, or as the computer is set");
+    if resp.on_hover_text(format!("{}\n{tip}", crate::localization::text(name))).clicked() {
+        let _ = app.run("ui.theme", json!({"mode": next.id()}));
+    }
+}
+
+/// The name its picture is kept by.
+fn name_of(mode: crate::theme::ThemeMode) -> &'static str {
+    match mode {
+        crate::theme::ThemeMode::Light => "theme_light",
+        crate::theme::ThemeMode::Dark => "theme_dark",
+        crate::theme::ThemeMode::System => "theme_system",
+    }
+}
+
 pub fn menu_bar(app: &mut SoundApp, ui: &mut egui::Ui) {
     let t = crate::theme::Tokens::current();
     let menu_entries_enabled = !app.ui.show_preferences;
@@ -558,6 +590,8 @@ pub fn menu_bar(app: &mut SoundApp, ui: &mut egui::Ui) {
                     }
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    theme_key(app, ui);
+                    ui.add_space(4.0);
                     ui.label(egui::RichText::new(title).color(t.text_dim));
                 });
             });
@@ -2205,6 +2239,31 @@ mod tests {
             "Room Reverb",
         ] {
             assert_eq!(retired_feature_label(label), None, "{label}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod theme_key_tests {
+    use crate::theme::ThemeMode;
+    use egui_kittest::{Harness, kittest::Queryable};
+
+    #[test]
+    fn the_theme_key_goes_from_light_to_dark_to_the_systems_and_back() {
+        let mut app = crate::SoundApp::new(orion_engine::Engine::default(), None, crate::Services::default());
+        app.ui.theme = ThemeMode::Light;
+        let mut h = Harness::builder().with_context_setup(crate::framework::install_headless).build_ui_state(
+            |ui, app: &mut crate::SoundApp| {
+                crate::fonts::install(ui.ctx(), true);
+                super::theme_key(app, ui);
+            },
+            app,
+        );
+        h.run_steps(2);
+        for (key, then) in [("Light look", ThemeMode::Dark), ("Dark look", ThemeMode::System), ("Look of the system", ThemeMode::Light)] {
+            h.get_by_label(key).click();
+            h.run_steps(3);
+            assert_eq!(h.state().ui.theme, then, "{key}");
         }
     }
 }

@@ -243,7 +243,7 @@ fn a_drag_whose_last_move_comes_with_its_release_and_the_next_press_is_one_undo_
     let mut h = harness(&[0, 1, 2, 3], &[], &[]);
     let before = states(&h, 0);
     let steps = undo_steps(&h);
-    let [a, b, d] = ["A", "B", "D"].map(|l| at(&h, &format!("Insert {l} for One")));
+    let [a, b, d] = ["1", "2", "4"].map(|l| at(&h, &format!("Insert {l} for One")));
     press(&mut h, a, CMD);
     h.run_steps(1);
     queue(&mut h, Event::PointerMoved(b));
@@ -266,7 +266,7 @@ fn a_drag_whose_last_move_comes_with_its_release_and_the_next_press_is_one_undo_
 fn two_flip_drags_in_a_row_are_two_undo_steps() {
     let mut h = harness(&[0, 1, 2], &[], &[0]);
     let original = states(&h, 0);
-    let [a, b, c] = ["A", "B", "C"].map(|l| at(&h, &format!("Insert {l} for One")));
+    let [a, b, c] = ["1", "2", "3"].map(|l| at(&h, &format!("Insert {l} for One")));
     for (from, to) in [(a, b), (b, c)] {
         press(&mut h, from, CMD_SHIFT);
         h.run_steps(1);

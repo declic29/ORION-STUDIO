@@ -9,8 +9,10 @@ pub mod drums;
 pub mod dynamics;
 pub mod eq;
 pub mod freq_shifter;
+pub mod guests;
 pub mod guitar;
 pub mod harmonic;
+pub mod live;
 pub mod modulation;
 pub mod pitch;
 pub mod relay;
@@ -24,7 +26,7 @@ pub mod valvra;
 
 /// The built-in plugins of other authors that take long to make, so that is not done on the audio thread, and whose
 /// windows find them by their place.
-pub const GUESTS: &[&str] = &[space_verb::ID];
+pub const GUESTS: &[&str] = &[space_verb::ID, guests::tube_channel::ID, guests::voice::ID, guests::mastering::ID];
 
 use crate::view::PluginView;
 use crate::{Plugin, PluginInfo};
@@ -39,6 +41,9 @@ pub(crate) static REGISTRY: &[&PluginInfo] = &[
     &dynamics::DEESS_INFO,
     &dynamics::MAX_INFO,
     &strip::STRIP_INFO,
+    &guests::tube_channel::INFO,
+    &guests::voice::INFO,
+    &guests::mastering::INFO,
     &reverb::ROOM_INFO,
     &reverb::PLATE_INFO,
     &space_verb::INFO,
@@ -114,7 +119,7 @@ pub(crate) fn instantiate(id: &str) -> Option<Box<dyn Plugin>> {
         "drum_synth" => Box::new(drums::DrumSynth::new()),
         "sampler" => Box::new(sampler::Sampler::new()),
         "daft_mug" => Box::new(daft_mug::DaftMug::new()),
-        _ => return None,
+        id => return guests::make(id).map(|p| Box::new(p) as Box<dyn Plugin>),
     })
 }
 
@@ -129,6 +134,9 @@ pub(crate) fn view(id: &str) -> Option<PluginView> {
         "valvra" => PluginView::Valvra,
         guitar::ID => PluginView::Guitar,
         space_verb::ID => PluginView::SpaceVerb,
+        guests::tube_channel::ID => PluginView::TubeChannel,
+        guests::voice::ID => PluginView::Voice,
+        guests::mastering::ID => PluginView::Mastering,
         _ => return None,
     })
 }

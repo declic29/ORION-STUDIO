@@ -10,10 +10,11 @@ use crate::theme::{bold, mono, regular};
 use crate::widgets::{rounded_vgradient, show_focus};
 use egui::{Align2, Color32, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use orion_dsp::ParamInfo;
+use orion_dsp::plugins::live::{Live, live};
 use orion_dsp::plugins::space_verb::space::view::canvas::{Canvas, Rgb, mix};
-use orion_dsp::plugins::space_verb::space::view::visual::{NF, VisParams, Visual, palette};
+use orion_dsp::plugins::space_verb::space::view::visual::{F_MAX, F_MIN, NF, VisParams, Visual, palette};
 use orion_dsp::plugins::space_verb::space::{Mode, ParamId, Preset, params, presets};
-use orion_dsp::plugins::space_verb::{ID, Live, MODES, PARAMS, live};
+use orion_dsp::plugins::space_verb::{ID, MODES, PARAMS};
 use orion_model::{Insert, TrackId};
 use serde_json::json;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -105,7 +106,7 @@ fn load(app: &mut SoundApp, cx: &Cx<'_>, p: &Preset) {
 pub(super) fn show(app: &mut SoundApp, ui: &mut Ui, tid: TrackId, slot: usize, ins: &Insert) {
     let at = ins.params.get(info(ParamId::Mode).id).copied().unwrap_or(info(ParamId::Mode).default);
     let mode = Mode::from_index(at.round().max(0.0) as usize);
-    let cx = Cx { tid, slot, ins, mode, pal: palette(mode.index()).map(color), live: live(tid.0, slot) };
+    let cx = Cx { tid, slot, ins, mode, pal: palette(mode.index()).map(color), live: live(ID, tid.0, slot) };
     egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
         super::valvra::dress(ui);
         ui.visuals_mut().selection.bg_fill = cx.pal[1].gamma_multiply(0.45);
@@ -218,7 +219,7 @@ fn draw(ui: &Ui, cx: &Cx<'_>, look: &mut Look, r: Rect) {
     }
     let dt = if first { 0.03 } else { ((now - look.drawn) as f32).clamp(0.0, 0.2) };
     look.drawn = now;
-    let heard = cx.live.as_ref().map_or([-144.0; NF], |l| l.spectrum());
+    let heard = cx.live.as_ref().map_or([-144.0; NF], |l| l.spectrum::<NF>([F_MIN, F_MAX], 3.0));
     look.visual.tick(dt, &heard, &vis);
     let peaks = cx.live.as_ref().map_or([-144.0; 2], |l| l.take_peaks());
     for (shown, now) in look.peaks.iter_mut().zip(peaks) {

@@ -5305,6 +5305,7 @@ version = "0.21.0"
 dependencies = [
  "craft-audio-dsp",
  "log",
+ "orion-guests",
  "orion-guitar",
  "orion-space-verb",
  "orion-valvra",
@@ -5362,6 +5363,13 @@ dependencies = [
  "resvg",
  "roxmltree",
  "usvg",
+]
+
+[[package]]
+name = "orion-guests"
+version = "0.21.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

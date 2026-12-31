@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 const PREFERENCES_WINDOW_WIDTH: f32 = 900.0;
 const PREFERENCES_WINDOW_HEIGHT: f32 = 760.0;
 const PREFERENCES_BODY_HEIGHT: f32 = 640.0;
-const PREFERENCES_SCREEN_MARGIN: f32 = 24.0;
+const PREFERENCES_SCREEN_MARGIN: f32 = 40.0;
 const PREFERENCES_MIN_HEIGHT: f32 = 320.0;
 
 /// One of the pages exposed by the Preferences window, in shortcut order.
@@ -1350,7 +1350,7 @@ mod tests {
     #[test]
     fn short_screens_keep_the_preferences_footer_reachable() {
         assert_eq!(preferences_window_height(1000.0), PREFERENCES_WINDOW_HEIGHT);
-        assert_eq!(preferences_window_height(700.0), 676.0);
+        assert_eq!(preferences_window_height(700.0), 660.0);
 
         let mut harness = preferences_harness(egui::vec2(1280.0, 700.0));
         harness.run_steps(4);

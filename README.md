@@ -89,6 +89,7 @@ Tout est prêt à l'emploi, sans plug-in à acheter.
 |---|---|
 | **Égalisation** | Égaliseur paramétrique |
 | **Dynamique** | Compresseur, compresseur multibande, limiteur, gate, dé-esseur, transient shaper |
+| **Tranche, voix et mastering** | Tube Channel (préampli, compresseur et égaliseur à lampes), This Is The Voice (chaîne vocale complète), Mastering Studio (égaliseur, multibande, limiteur, mesure LUFS) |
 | **Espace** | Réverbe, délai stéréo, Space Verb (neuf espaces, vue animée de la réverbération) |
 | **Modulation** | Chorus, flanger, phaser |
 | **Hauteur** | Auto Pitch (correction de justesse), transpositeur |

@@ -1,7 +1,7 @@
 //! The plug-ins offered in place of the built-in effects: free ones by other authors, each a file of its own that the
 //! CLAP and VST3 hosts load, from the folder [`FOLDER`] beside the app or the system's plug-in folders. They keep their
-//! own licences and are no part of the app: nothing of them is compiled into it. Three are the exception, built in: Daft Mug, whose
-//! author made it for this app too, the guitar rig and Space Verb.
+//! own licences and are no part of the app: nothing of them is compiled into it. The exceptions are built in: Daft Mug, whose
+//! author made it for this app too, the guitar rig, Space Verb, Tube Channel, This Is The Voice and Mastering Studio.
 //!
 //! The built-in effects they replace are still there for the sessions that use them, and for what uses them inside the
 //! app (clip effects, the fader's console color): they are only no longer offered ([`built_ins`]).
@@ -48,6 +48,11 @@ const fn analyzer(name: &'static str, id: &'static str, home: &'static str) -> P
     PackPlugin { name, kind: Kind::Analyzer, found: Found::Clap(id), home }
 }
 
+/// An effect that is part of the app.
+const fn built_in(info: &PluginInfo, home: &'static str) -> PackPlugin {
+    PackPlugin { name: info.name, kind: Kind::Effect, found: Found::BuiltIn(info.id), home }
+}
+
 /// The menu that Audio Processing has beside its built-in plug-ins, not in them.
 pub const PITCH_MENU: &str = "Pitch Shift";
 
@@ -69,17 +74,15 @@ pub const MENUS: &[(&str, &[PackPlugin])] = &[
             effect("Transient Shaper", "clap:com.hamelatoire.transient-shaper", "https://github.com/hamelatoire-plugins/open-transient-shaper"),
         ],
     ),
+    ("Channel Strip", &[built_in(&orion_dsp::plugins::guests::tube_channel::INFO, "https://github.com/MistaMin/TubeChannel")]),
+    ("Voice", &[built_in(&orion_dsp::plugins::guests::voice::INFO, "https://github.com/pehadavid/ThisIsTheVoice")]),
+    ("Mastering", &[built_in(&orion_dsp::plugins::guests::mastering::INFO, "https://github.com/aloomens/open-mastering-studio")]),
     (
         "Delay and Reverb",
         &[
             effect("Stereo Delay", "clap:com.hamelatoire.delay", "https://github.com/hamelatoire-plugins/open-delay"),
             effect("Reverberation", "clap:com.hamelatoire.reverb", "https://github.com/hamelatoire-plugins/open-reverb"),
-            PackPlugin {
-                name: orion_dsp::plugins::space_verb::INFO.name,
-                kind: Kind::Effect,
-                found: Found::BuiltIn(orion_dsp::plugins::space_verb::ID),
-                home: "https://github.com/MistaMin/Sp9ceVerb",
-            },
+            built_in(&orion_dsp::plugins::space_verb::INFO, "https://github.com/MistaMin/Sp9ceVerb"),
         ],
     ),
     (
@@ -125,8 +128,8 @@ pub const MENUS: &[(&str, &[PackPlugin])] = &[
     ),
 ];
 
-/// The built-in plug-ins from before the pack, which are no longer offered beside it: those left are RELAY, the preamp, the
-/// guitar rig, Space Verb and Daft Mug. The app still uses some of them itself: a sampler plays what is dropped on an instrument track,
+/// The built-in plug-ins from before the pack, which are no longer offered beside it: those left are RELAY, the preamp and
+/// those that [`MENUS`] holds. The app still uses some of them itself: a sampler plays what is dropped on an instrument track,
 /// and a synth what is in a MIDI file that is imported.
 const REPLACED: &[&str] = &[
     "eq_1band",
@@ -246,9 +249,9 @@ mod tests {
             assert!(orion_dsp::plugin_info(id).is_some(), "{id}");
         }
         let left: Vec<&str> = orion_dsp::plugins().iter().map(|p| p.id).filter(|id| !REPLACED.contains(id)).collect();
-        assert_eq!(left, ["space_verb", "valvra", "guitar_rig", "relay", "daft_mug"]);
+        assert_eq!(left, ["tube_channel", "this_is_the_voice", "orion_mastering", "space_verb", "valvra", "guitar_rig", "relay", "daft_mug"]);
         let all: Vec<&PackPlugin> = MENUS.iter().flat_map(|(_, l)| *l).collect();
-        assert_eq!(all.len(), 19);
+        assert_eq!(all.len(), 22);
         let sampler = all.iter().find(|p| p.kind == Kind::Instrument).unwrap();
         assert_eq!(sampler.installed(), Installed::Yes("daft_mug".into()));
         assert!(orion_dsp::plugin_info("daft_mug").is_some_and(|p| p.is_instrument));

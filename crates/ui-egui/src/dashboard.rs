@@ -66,7 +66,7 @@ pub(crate) fn picture(p: &Painter, name: &'static str, file: &[u8], width: f32) 
     found
 }
 
-fn paint_picture(p: &Painter, name: &'static str, file: &[u8], r: Rect, tint: Color32) {
+pub(crate) fn paint_picture(p: &Painter, name: &'static str, file: &[u8], r: Rect, tint: Color32) {
     if let Some(texture) = picture(p, name, file, r.width()) {
         let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         p.image(texture, r, whole, tint);

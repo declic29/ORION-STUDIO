@@ -51,7 +51,7 @@ fn pick(app: &mut SoundApp, path: &str) {
 
 /// The insert slots of Vox shown now.
 fn shown(h: &Harness) -> Vec<usize> {
-    (0..INSERT_SLOTS).filter(|s| h.query_all_by_label(&format!("Insert {} for Vox", char::from(b'A' + *s as u8))).count() > 0).collect()
+    (0..INSERT_SLOTS).filter(|s| h.query_all_by_label(&format!("Insert {} for Vox", s + 1)).count() > 0).collect()
 }
 
 #[test]

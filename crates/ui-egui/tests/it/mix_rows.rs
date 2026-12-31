@@ -84,7 +84,7 @@ fn an_icon_goes_to_the_other_window_and_back() {
 fn a_section_grows_to_the_plugins_put_in_it() {
     let mut h = mix(vec2(1000.0, 1400.0), 2);
     let slots = |h: &Harness<SoundApp>, what: &str| {
-        ('A'..='J').filter(|k| h.query_all_by_label_contains(&format!("{what} {k} for Channel 2")).count() > 0).count()
+        (1..=10).filter(|k| h.query_all_by_label_contains(&format!("{what} {k} for Channel 2")).count() > 0).count()
     };
     assert_eq!((slots(&h, "Insert"), slots(&h, "Send")), (5, 5));
     let track = h.state().engine.session().tracks[0].id.0;
