@@ -46,9 +46,9 @@ fn notice_saying<'h>(h: &'h Harness<'_, SoundApp>, why: &'h str) -> Option<egui_
     first
 }
 
-/// The letter of send `letter` on `track`'s strip: a used send's drag handle.
-fn slot(h: &Harness<'_, SoundApp>, letter: char, track: &str) -> Rect {
-    h.get_by_label(&format!("{}, Send {letter} for {track}", letter.to_ascii_lowercase())).rect()
+/// The number of send `number` on `track`'s strip: a used send's drag handle.
+fn slot(h: &Harness<'_, SoundApp>, number: usize, track: &str) -> Rect {
+    h.get_by_label(&format!("Send {number} for {track}")).rect()
 }
 
 fn drag_and_drop(h: &mut Harness<'_, SoundApp>, from: Rect, to: Rect, alt: bool) {
@@ -73,7 +73,7 @@ fn drag_and_drop(h: &mut Harness<'_, SoundApp>, from: Rect, to: Rect, alt: bool)
 fn dragging_a_send_moves_it_to_another_track_in_one_undo_step() {
     let mut h = mix();
     let a = send(&h, "Vox", 0);
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'C', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 3, "Gtr"));
     drag_and_drop(&mut h, from, to, false);
     assert_eq!((send(&h, "Vox", 0), send(&h, "Gtr", 2)), (None, a.clone()), "bus, level, pan, pre/post and mute go with it");
     h.state_mut().engine.execute("edit.undo", &json!({})).unwrap();
@@ -84,7 +84,7 @@ fn dragging_a_send_moves_it_to_another_track_in_one_undo_step() {
 fn alt_dragging_a_send_copies_it() {
     let mut h = mix();
     let a = send(&h, "Vox", 0);
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'B', "Vox"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 2, "Vox"));
     drag_and_drop(&mut h, from, to, true);
     assert_eq!((send(&h, "Vox", 0), send(&h, "Vox", 1)), (a.clone(), a));
 }
@@ -93,7 +93,7 @@ fn alt_dragging_a_send_copies_it() {
 fn a_drop_that_would_loop_is_refused_and_says_why() {
     let mut h = mix();
     let a = send(&h, "Vox", 0);
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'A', "Verb"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 1, "Verb"));
     drag_and_drop(&mut h, from, to, false);
     assert_eq!((send(&h, "Vox", 0), send(&h, "Verb", 0)), (a, None), "nothing moves");
     assert!(h.state().ui.status.contains("back into itself"), "the status line says why: {}", h.state().ui.status);
@@ -102,7 +102,7 @@ fn a_drop_that_would_loop_is_refused_and_says_why() {
     let notice = notice_saying(&h, "back into itself").expect("a notice says why");
     assert_eq!(notice.accesskit_node().role(), egui::accesskit::Role::Alert);
     assert!(notice.rect().top() >= to.bottom(), "the notice is under the slot");
-    let empty = slot(&h, 'E', "Gtr");
+    let empty = slot(&h, 5, "Gtr");
     h.drag_at(empty.center());
     h.step();
     h.drop_at(empty.center());
@@ -115,7 +115,7 @@ fn a_drop_that_would_loop_is_refused_and_says_why() {
 fn the_send_menu_moves_and_copies_without_a_drag() {
     let mut h = mix();
     let a = send(&h, "Vox", 0);
-    for (item, slot) in [("Copy to", 'C'), ("Move to", 'B')] {
+    for (item, slot) in [("Copy to", 3), ("Move to", 2)] {
         h.get_by_label("Verb, Send 1 level for Vox").click_secondary();
         h.run_steps(3);
         let menu = h.get_by_label(item).rect();
@@ -158,7 +158,7 @@ fn the_send_menu_offers_no_master() {
 #[test]
 fn a_change_under_a_send_drag_moves_nothing() {
     let mut h = mix();
-    let (from, to) = (slot(&h, 'A', "Vox"), slot(&h, 'C', "Gtr"));
+    let (from, to) = (slot(&h, 1, "Vox"), slot(&h, 3, "Gtr"));
     h.hover_at(from.center());
     h.step();
     h.drag_at(from.center());
@@ -184,7 +184,7 @@ fn a_change_under_a_send_drag_moves_nothing() {
 fn a_menu_move_refused_onto_a_hidden_send_says_why() {
     let mut h = mix();
     assert!(h.query_by_label_contains("Send 6 for Verb").is_none(), "F to J are hidden");
-    let source = slot(&h, 'A', "Vox");
+    let source = slot(&h, 1, "Vox");
     h.get_by_label("Verb, Send 1 level for Vox").click_secondary();
     h.run_steps(3);
     let menu = h.get_by_label("Move to").rect();

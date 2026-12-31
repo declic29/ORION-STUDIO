@@ -480,6 +480,22 @@ GNU Affero General Public License, version 3: crates/guests/cpp/skunk/LICENSE.md
 licence, with its source.
 
 --------------------------------------------------------------------------------
+ASH Headphones (crates/dsp/src/plugins/headphones, assets/headphones)
+The steps and the data of ASH-Toolset, https://github.com/shanonpearce/ASH-Toolset, revision c0f7d4d0f293041916b7f90c9788961ccd8849a2, Copyright (C) Shanon Pearce
+GNU Affero General Public License, version 3: crates/guests/LICENSE. An app built with it is passed on under that licence, with its
+source. The rooms and the heads are worked out from these measurements:
+- heads: FABIAN, F. Brinkmann et al., TU Berlin (CC BY 4.0); Neumann KU 100, B. Bernschuetz, TH Koeln (CC BY 3.0)
+- Control Room, Broadcast Studio: P. Stade, B. Bernschuetz, M. Ruehl, WDR broadcast studios (CC BY 4.0)
+- Audio Lab: V. Erbes, M. Geier, S. Weinzierl, S. Spors, University of Rostock (CC BY 4.0)
+- Treated Room: T. McKenzie, L. McCormack, C. Hold, variable acoustics room, Aalto University (CC BY 4.0)
+- Small Lab: G. Goetz, S. J. Schlecht, V. Pulkki, Motus, Aalto University (CC BY 4.0)
+- Office: T. McKenzie, S. J. Schlecht, V. Pulkki, Aalto University (CC BY 4.0)
+- Studio Live Room: G. Kearney, BBC Maida Vale (CC BY 3.0)
+- Recording Studio: G. Chesworth, A. Bastine, T. Abhayapala, RSoANU (CC BY 4.0)
+- Seminar Room: F. Klein, TU Ilmenau (CC BY 4.0)
+- Music Chamber, Theatre, Concert Hall: S. V. Amengual Gari, B. Sahin, D. Eddy, M. Kob, Detmold University of Music (CC BY 4.0)
+
+--------------------------------------------------------------------------------
 The guitar rig (crates/guitar/cpp/core)
 Effects of Soundshed Guitar, https://github.com/webprofusion/soundshed-guitar, revision de4a5994317000d4434b59ad9fa357297ec416cf
 GNU Affero General Public License, version 3: crates/guitar/LICENSE. An app built with it is passed on under that licence, with

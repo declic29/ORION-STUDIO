@@ -3,6 +3,7 @@
 //!
 //! Every change goes through `mix.insert_param` and `mix.insert_params`, so it undoes, automates and scripts like any edit.
 
+pub(super) mod headphones;
 pub(super) mod mastering;
 pub(super) mod skunk;
 pub(super) mod tube;

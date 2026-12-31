@@ -1,8 +1,8 @@
 //! The plug-ins offered in place of the built-in effects: free ones by other authors, each a file of its own that the
 //! CLAP and VST3 hosts load, from the folder [`FOLDER`] beside the app or the system's plug-in folders. They keep their
 //! own licences and are no part of the app: nothing of them is compiled into it. The exceptions are built in: Daft Mug, whose
-//! author made it for this app too, the guitar rig, Space Verb, Tube Channel, This Is The Voice, Mastering Studio
-//! and Skunk.
+//! author made it for this app too, the guitar rig, Space Verb, Tube Channel, This Is The Voice, Mastering Studio,
+//! Skunk and ASH Headphones.
 //!
 //! The built-in effects they replace are still there for the sessions that use them, and for what uses them inside the
 //! app (clip effects, the fader's console color): they are only no longer offered ([`built_ins`]).
@@ -78,6 +78,7 @@ pub const MENUS: &[(&str, &[PackPlugin])] = &[
     ("Channel Strip", &[built_in(&orion_dsp::plugins::guests::tube_channel::INFO, "https://github.com/MistaMin/TubeChannel")]),
     ("Voice", &[built_in(&orion_dsp::plugins::guests::voice::INFO, "https://github.com/pehadavid/ThisIsTheVoice")]),
     ("Bass", &[built_in(&orion_dsp::plugins::guests::skunk::INFO, "https://github.com/mackie1985/SKUNK")]),
+    ("Tools", &[built_in(&orion_dsp::plugins::headphones::INFO, "https://github.com/shanonpearce/ASH-Toolset")]),
     ("Mastering", &[built_in(&orion_dsp::plugins::guests::mastering::INFO, "https://github.com/aloomens/open-mastering-studio")]),
     (
         "Delay and Reverb",
@@ -253,10 +254,21 @@ mod tests {
         let left: Vec<&str> = orion_dsp::plugins().iter().map(|p| p.id).filter(|id| !REPLACED.contains(id)).collect();
         assert_eq!(
             left,
-            ["tube_channel", "this_is_the_voice", "orion_mastering", "skunk", "space_verb", "valvra", "guitar_rig", "relay", "daft_mug"]
+            [
+                "tube_channel",
+                "this_is_the_voice",
+                "orion_mastering",
+                "skunk",
+                "ash_headphones",
+                "space_verb",
+                "valvra",
+                "guitar_rig",
+                "relay",
+                "daft_mug"
+            ]
         );
         let all: Vec<&PackPlugin> = MENUS.iter().flat_map(|(_, l)| *l).collect();
-        assert_eq!(all.len(), 23);
+        assert_eq!(all.len(), 25);
         let sampler = all.iter().find(|p| p.kind == Kind::Instrument).unwrap();
         assert_eq!(sampler.installed(), Installed::Yes("daft_mug".into()));
         assert!(orion_dsp::plugin_info("daft_mug").is_some_and(|p| p.is_instrument));

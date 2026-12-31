@@ -2623,6 +2623,51 @@ pub(super) fn translate(source: &str) -> Option<&'static str> {
         "Switched on" => "Marche",
         "Switched off" => "Arrêt",
         "Speaker cabinet" => "Baffle",
+        "Tools" => "Outils",
+        "Headphones" => "Casque",
+        "Puts your headphones right, and lets them sound like speakers in a room" => {
+            "Corrige votre casque et le fait sonner comme des enceintes dans une pièce"
+        }
+        "In Bounces Too" => "Aussi dans les bounces",
+        "Only for listening unless this is lit: a bounce leaves it out" => {
+            "Seulement pour l'écoute, sauf si c'est allumé : un bounce n'en tient pas compte"
+        }
+        "Search: brand and model" => "Rechercher : marque et modèle",
+        "Search headphones" => "Rechercher un casque",
+        "No correction" => "Aucune correction",
+        "{n} headphones" => "{n} casques",
+        "Correction" => "Correction",
+        "How much of the correction is used" => "Quelle part de la correction est appliquée",
+        "Fit" => "Port",
+        "Over-ear" => "Circum-aural",
+        "In-ear" => "Intra-auriculaire",
+        "Listener" => "Auditeur",
+        "Head A" => "Tête A",
+        "Head B" => "Tête B",
+        "Speaker Angle" => "Angle des enceintes",
+        "Nearness" => "Proximité",
+        "Louder speakers sound nearer, quieter ones further away" => "Des enceintes plus fortes semblent plus proches, plus faibles plus lointaines",
+        "Two measured heads: keep the one that puts the speakers in front of you" => {
+            "Deux têtes mesurées : garder celle qui place les enceintes devant vous"
+        }
+        "Without a room, each side goes to its own ear" => "Sans pièce, chaque côté va à sa propre oreille",
+        "Listening Target" => "Courbe d'écoute",
+        "Direct Sound" => "Son direct",
+        "No Room" => "Sans pièce",
+        "Without Walls" => "Sans murs",
+        "Control Room" => "Régie",
+        "Audio Lab" => "Laboratoire audio",
+        "Treated Room" => "Pièce traitée",
+        "Small Lab" => "Petit laboratoire",
+        "Office" => "Bureau",
+        "Studio Live Room" => "Salle de prise de studio",
+        "Recording Studio" => "Studio d'enregistrement",
+        "Seminar Room" => "Salle de séminaire",
+        "Music Chamber" => "Salon de musique",
+        "Theatre" => "Théâtre",
+        "Broadcast Studio" => "Studio de radio",
+        "Gentle" => "Douce",
+        "Cinema" => "Cinéma",
         "A bounce is already running" => "Un bounce est déjà en cours",
         "a clip on the timeline, which is removed too." => "un clip de la timeline, qui est aussi retiré.",
         "About" => "À propos",

@@ -334,7 +334,8 @@ fn fallback_audiosuite_sliders_move_a_tenth_as_far_with_ctrl_held() {
         let mut h = harness(app);
         let read = |h: &Harness<'_, SoundApp>| {
             let params: BTreeMap<String, f32> = h.ctx.data(|d| d.get_temp(Id::unique(("as_params", process.to_string())))).unwrap_or_default();
-            f64::from(params[id])
+            // The length goes by how many times: its slider is logarithmic.
+            if id == "ratio" { f64::from(params[id]).ln() } else { f64::from(params[id]) }
         };
         let rail = h.get_by_role_and_label(Role::Slider, label).rect();
         assert_tenth(label, plain_and_fine(&mut h, rail, &read), 0.08..=0.12);

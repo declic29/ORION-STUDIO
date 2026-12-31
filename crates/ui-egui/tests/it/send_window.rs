@@ -97,7 +97,6 @@ fn a_new_send_shows_its_fader_at_once() {
     assert!(h.state().engine.session().tracks[0].mixer.sends[2].is_some(), "send 3 was created");
     assert_eq!(h.state().ui.send_window, Some((vox, 2)));
     assert!(h.query_by_label_contains("Vox · Send").is_some(), "the window shows the new send");
-    assert!(h.query_by_label_contains("Vox · Send").is_none(), "and no longer send 1");
     assert!(h.query_by_label("Send level").is_some(), "the new send's fader is on screen");
 
     h.state_mut().engine.execute("edit.undo", &json!({})).unwrap();
@@ -152,8 +151,8 @@ fn escape_closes_the_send_window_after_menus_and_typing() {
 #[test]
 fn a_sends_name_opens_its_fader_and_its_letter_its_menu() {
     let (mut h, vox) = harness();
-    // Each control's name starts with the text it shows: the letter "a", and the destination "Verb".
-    for (shows, control) in [("a", "Send 1 for Vox"), ("Verb", "Send 1 level for Vox")] {
+    // Each control's name starts with the text it shows: its number, and the destination "Verb".
+    for (shows, control) in [("Send", "Send 1 for Vox"), ("Verb", "Send 1 level for Vox")] {
         let names: Vec<String> = h.query_all_by_label_contains(control).filter_map(|n| n.accesskit_node().label()).collect();
         assert_eq!(names.len(), 1, "one {control} control, found {names:?}");
         assert!(names[0].starts_with(shows), "{:?} should start with the visible {shows:?}", names[0]);

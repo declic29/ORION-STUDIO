@@ -33,6 +33,8 @@ pub enum PluginView {
     Mastering,
     /// Skunk's own window: the amplifier in its colours, the pedals, the cabinet and the room.
     Skunk,
+    /// ASH Headphones' own window: the headphone with its curve, and the room with its speakers.
+    Headphones,
 }
 
 /// An equalizer's response and its bands.

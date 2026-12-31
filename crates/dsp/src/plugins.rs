@@ -12,6 +12,7 @@ pub mod freq_shifter;
 pub mod guests;
 pub mod guitar;
 pub mod harmonic;
+pub mod headphones;
 pub mod live;
 pub mod modulation;
 pub mod pitch;
@@ -26,7 +27,7 @@ pub mod valvra;
 
 /// The built-in plugins of other authors that take long to make, so that is not done on the audio thread, and whose
 /// windows find them by their place.
-pub const GUESTS: &[&str] = &[space_verb::ID, guests::tube_channel::ID, guests::voice::ID, guests::mastering::ID, guests::skunk::ID];
+pub const GUESTS: &[&str] = &[space_verb::ID, guests::tube_channel::ID, guests::voice::ID, guests::mastering::ID, guests::skunk::ID, headphones::ID];
 
 use crate::view::PluginView;
 use crate::{Plugin, PluginInfo};
@@ -45,6 +46,7 @@ pub(crate) static REGISTRY: &[&PluginInfo] = &[
     &guests::voice::INFO,
     &guests::mastering::INFO,
     &guests::skunk::INFO,
+    &headphones::INFO,
     &reverb::ROOM_INFO,
     &reverb::PLATE_INFO,
     &space_verb::INFO,
@@ -92,6 +94,7 @@ pub(crate) fn instantiate(id: &str) -> Option<Box<dyn Plugin>> {
         "room_reverb" => Box::new(reverb::Reverb::room()),
         "plate_reverb" => Box::new(reverb::Reverb::plate()),
         space_verb::ID => Box::new(space_verb::SpaceVerb::new()),
+        headphones::ID => Box::new(headphones::Headphones::new()),
         "ir_reverb" => Box::new(convolution::ConvolutionReverb::new()),
         "mod_delay" => Box::new(modulation::ModDelay::new()),
         "auto_pan" => Box::new(auto_pan::AutoPan::new()),
@@ -139,6 +142,7 @@ pub(crate) fn view(id: &str) -> Option<PluginView> {
         guests::voice::ID => PluginView::Voice,
         guests::mastering::ID => PluginView::Mastering,
         guests::skunk::ID => PluginView::Skunk,
+        headphones::ID => PluginView::Headphones,
         _ => return None,
     })
 }

@@ -1331,7 +1331,7 @@ mod tests {
         e.execute("track.save_preset", &json!({"path": path, "track": "Vox"})).unwrap();
         let gtr = e.session().track_by_name("Gtr").unwrap().id;
         e.execute("track.load_preset", &json!({"path": path, "tracks": [gtr.0]})).unwrap();
-        let lanes: Vec<_> = e.session().track(gtr).unwrap().automation.iter().map(|l| l.param.label()).collect();
+        let lanes: Vec<_> = e.session().track(gtr).unwrap().automation.iter().map(|l| orion_model::auto_param_label(&l.param)).collect();
         assert_eq!(lanes, ["insert 1 threshold", "send 2 level", "volume"], "the same plugin, the send that stays, and the fader");
         let _ = std::fs::remove_dir_all(&dir);
     }

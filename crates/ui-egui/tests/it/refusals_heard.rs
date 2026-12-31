@@ -108,7 +108,7 @@ fn a_refusal_from_a_dialog_or_a_menu_is_heard_in_the_interface_language() {
         app.ui.language = Language::Spanish;
         app.ui.window = MainWindow::Mix;
     });
-    let slot = Language::Spanish.text("Insert {} for {}").replacen("{}", "A", 1).replacen("{}", "Group", 1);
+    let slot = Language::Spanish.text("Insert {} for {}").replacen("{}", "1", 1).replacen("{}", "Group", 1);
     h.get_by_label(&slot).click_secondary();
     h.run_steps(3);
     h.get_by_label_contains(Language::Spanish.text(&format!("{:?}", plugin.category))).hover();

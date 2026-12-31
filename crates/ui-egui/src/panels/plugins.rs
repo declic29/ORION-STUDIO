@@ -21,6 +21,7 @@ fn whole(info: &orion_dsp::PluginInfo) -> Option<(egui::Vec2, Whole)> {
         PluginView::Voice => (guests::voice::SIZE, guests::voice::show),
         PluginView::Mastering => (guests::mastering::SIZE, guests::mastering::show),
         PluginView::Skunk => (guests::skunk::SIZE, guests::skunk::show),
+        PluginView::Headphones => (guests::headphones::SIZE, guests::headphones::show),
         PluginView::Valvra => (valvra::SIZE, valvra::show),
         _ => return None,
     })
