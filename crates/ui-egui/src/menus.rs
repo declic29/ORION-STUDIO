@@ -368,9 +368,15 @@ pub fn tree() -> Vec<MenuNode> {
     insert_path(&mut roots, "Track > Batch Rename Tracks");
     insert_path(&mut roots, "Track > Track Color...");
     if let Some(setup) = roots.iter_mut().find(|n| n.path == "Setup") {
-        let path = "Setup > Control Surfaces...";
         let at = setup.children.iter().position(|n| n.path == "Setup > Peripherals...").map_or(setup.children.len(), |i| i + 1);
-        setup.children.insert(at, MenuNode { label: display_menu_label(path, "Control Surfaces..."), path: path.into(), children: Vec::new() });
+        for (path, name) in [("Setup > Phone Mixer...", "Phone Mixer..."), ("Setup > Control Surfaces...", "Control Surfaces...")] {
+            setup.children.insert(at, MenuNode { label: display_menu_label(path, name), path: path.into(), children: Vec::new() });
+        }
+    }
+    if let Some(event) = roots.iter_mut().find(|n| n.path == "Event") {
+        let path = "Event > Detect Tempo...";
+        let at = event.children.iter().position(|n| n.path == "Event > Tempo Operations").map_or(event.children.len(), |i| i + 1);
+        event.children.insert(at, MenuNode { label: display_menu_label(path, "Detect Tempo..."), path: path.into(), children: Vec::new() });
     }
     // Our own windows: one looks after the plugins installed, the other picks plugins to use in the session.
     #[cfg(not(target_arch = "wasm32"))]
@@ -599,7 +605,8 @@ fn audiosuite_menu(app: &mut SoundApp, ui: &mut egui::Ui, root: &MenuNode, extra
 /// A menu taller than the window scrolls instead of running off its bottom edge (#1482).
 fn scrolling<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let max_h = (ui.ctx().content_rect().height() - 40.0).max(120.0);
-    egui::ScrollArea::vertical().max_height(max_h).show(ui, add).inner
+    // (as tall as it needs: by itself it would stop at the height a new popup is given)
+    egui::ScrollArea::vertical().max_height(max_h).min_scrolled_height(max_h).show(ui, add).inner
 }
 
 /// Track › Instrument: the instrument picker for the selected instrument track (#374), or MIDI track. A MIDI track

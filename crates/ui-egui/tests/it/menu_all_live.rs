@@ -274,3 +274,29 @@ fn the_bar_at_the_cursor_is_renumbered_in_its_window() {
     h.run_steps(3);
     assert_eq!(first(&h), -1, "bar 3 is bar 1");
 }
+
+#[test]
+fn the_phone_mixer_opens_from_the_menu() {
+    let mut h = harness(demo());
+    choose(&mut h, "Setup > Phone Mixer...");
+    h.run_steps(3);
+    assert!(h.query_by_label("Allow phones on the local network").is_some());
+}
+
+/// A window that a command table gives a place in the menus is really there.
+#[test]
+fn every_own_window_is_in_the_menu_it_names() {
+    fn paths(nodes: &[orion_ui_egui::menus::MenuNode], out: &mut Vec<String>) {
+        for n in nodes {
+            out.push(n.path.clone());
+            paths(&n.children, out);
+        }
+    }
+    let mut all = Vec::new();
+    paths(&orion_ui_egui::menus::tree(), &mut all);
+    // (the same window as Window > Clip Effects)
+    let second = |id: &str| id == "window.clip_effects_dock";
+    let there = |path: &str| path.is_empty() || all.iter().any(|p| p == path);
+    let missing: Vec<_> = orion_ui_egui::menus::UI_COMMANDS.iter().filter(|(id, _, path, _)| !second(id) && !there(path)).collect();
+    assert!(missing.is_empty(), "{missing:?}");
+}
