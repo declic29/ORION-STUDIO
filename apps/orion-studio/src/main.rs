@@ -586,7 +586,11 @@ fn main() -> eframe::Result {
         }
     };
     let plugin_activity_dir = env.config_dir.as_ref().filter(|_| env.prefs_enabled()).map(|d| d.join("plugin-activity"));
-    orion_engine::pack::use_pack(std::env::current_exe().map(|exe| orion_engine::pack::folders_beside(&exe)).unwrap_or_default());
+    // A copy without the folder of plug-ins, as one built from the repository, offers the app's own effects.
+    let folders = std::env::current_exe().map(|exe| orion_engine::pack::folders_beside(&exe)).unwrap_or_default();
+    if !folders.is_empty() {
+        orion_engine::pack::use_pack(folders);
+    }
     let create_app = move |cc: &eframe::CreationContext<'_>| -> Result<Box<dyn eframe::App>, Box<dyn std::error::Error + Send + Sync>> {
         orion_ui_egui::framework::install(&cc.egui_ctx, forced_x11)?;
         #[cfg(all(unix, not(target_os = "macos")))]

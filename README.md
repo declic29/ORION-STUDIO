@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>Le studio d'enregistrement libre, en français, qui réunit tout dans une seule application :<br>
-  enregistrement, montage, MIDI, partition, mixage et traitement du son.</b>
+  enregistrement, montage, MIDI, partition, mixage et effets.<br>
+  Et la console se pilote depuis votre smartphone ou votre tablette.</b>
 </p>
 
 <p align="center">
@@ -19,6 +20,8 @@
 
 <p align="center">
   <a href="#en-images">En images</a> ·
+  <a href="#les-effets-et-instruments-intégrés">Effets</a> ·
+  <a href="#la-console-sur-votre-smartphone-ou-votre-tablette">Smartphone et tablette</a> ·
   <a href="#ce-quil-sait-faire">Fonctions</a> ·
   <a href="#installer">Installer</a> ·
   <a href="#premiers-pas">Premiers pas</a> ·
@@ -78,6 +81,49 @@
   </tr>
 </table>
 
+## Les effets et instruments intégrés
+
+Tout est prêt à l'emploi, sans plug-in à acheter.
+
+| Famille | Effets |
+|---|---|
+| **Égalisation** | Égaliseur paramétrique |
+| **Dynamique** | Compresseur, compresseur multibande, limiteur, gate, dé-esseur, transient shaper |
+| **Espace** | Réverbe, délai stéréo |
+| **Modulation** | Chorus, flanger, phaser |
+| **Hauteur** | Auto Pitch (correction de justesse), transpositeur |
+| **Analyse** | Mesure de loudness, analyseur de spectre, stéréoscope |
+| **Tranche de console** | Préampli et coloration de console sur chaque piste |
+| **Guitare et basse** | Orion Guitar : pédales, amplis, baffles et accordeur |
+| **Instruments** | Daft Mug (sampler à seize pads), sampler, synthé soustractif, synthé de batterie |
+| **Matériel externe** | RELAY, pour insérer un vrai compresseur ou une vraie réverbération dans une piste |
+| **Utilitaires** | Gain, trim, inversion de polarité, décalage temporel, suppression de l'offset DC, générateur de signal, dither |
+
+Les effets d'égalisation, de dynamique, d'espace, de modulation, de hauteur et d'analyse sont les plug-ins libres de
+[hamelatoire](https://github.com/hamelatoire-plugins) (GPL-3.0), adaptés pour Orion-Studio et placés dans un dossier
+`plug-ins` à côté de l'application. Ce dossier n'est pas dans le code source. Sans lui, Orion-Studio propose ses propres
+effets : égaliseurs, compresseur/limiteur, gate, dé-esseur, maximiseur, réverbes de pièce, à plaque et à convolution, délai,
+chorus, flanger, phaser, auto-pan, modulateur en anneau, saturateur, transpositeur et d'autres.
+
+Vos plug-ins **VST3** et **CLAP** s'ajoutent à cette liste, avec sidechain et ARA 2.
+
+## La console sur votre smartphone ou votre tablette
+
+<table>
+  <tr>
+    <td width="30%"><img src="docs/images/telephone.png" alt="La console dans un téléphone : faders, vumètres et transport"></td>
+    <td width="30%"><img src="docs/images/telephone-casque.png" alt="Le casque d'un musicien dans un téléphone : un fader par piste et son volume"></td>
+    <td>
+      <b>Mixez loin de l'écran.</b> Faders à plusieurs doigts, muet, solo, armement, panoramiques, inserts, départs, vumètres et transport.<br><br>
+      <b>Un mix casque par musicien.</b> Chacun règle ses niveaux depuis son téléphone, sans toucher au mix principal.<br><br>
+      <b>Rien à installer.</b> On vise un QR code et la console s'ouvre dans le navigateur, sur iPhone, Android ou tablette.<br><br>
+      <b>Chez vous seulement.</b> Tout passe par le Wi-Fi local, avec un code par téléphone. Le son reste sur l'ordinateur.
+    </td>
+  </tr>
+</table>
+
+Mode d'emploi : [Console sur téléphone](docs/console-telephone.md).
+
 ## Ce qu'il sait faire
 
 | | |
@@ -88,11 +134,9 @@
 | **Tempo** | Carte de tempo et de mesures, détection du tempo, étirement rythmique, monophonique ou polyphonique, renumérotation des mesures |
 | **Mixer** | Automation de tous les réglages, groupes, auxiliaires, départs pré ou post, compensation de retard, solo AFL et PFL, coloration de console |
 | **Mesurer** | Vumètres de piste et général, LUFS momentané, court terme et intégré, LRA, True Peak |
-| **Effets intégrés** | Égaliseurs, dynamique, réverbérations, delays, modulations, saturation, hauteur, et plus encore |
 | **Plug-ins** | VST3 et CLAP, avec sidechain et ARA 2 |
 | **Matériel externe** | RELAY insère un appareil réel (compresseur, réverbération…) dans une piste et mesure le retard tout seul |
 | **Surfaces de contrôle** | Protocole Mackie Control |
-| **Console sur téléphone** | Faders, vumètres et transport dans le navigateur d'un téléphone ou d'une tablette, sur le Wi-Fi local ; un mix casque par musicien |
 | **Fichiers** | WAV, AIFF et FLAC en lecture et en écriture ; MP3, Ogg, AAC et ALAC en lecture ; MIDI, AAF et OMF, MusicXML |
 
 ## Installer
