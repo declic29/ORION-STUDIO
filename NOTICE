@@ -474,6 +474,12 @@ GNU Affero General Public License, version 3: crates/guests/cpp/open-mastering/L
 licence, with its source.
 
 --------------------------------------------------------------------------------
+Skunk (crates/guests/cpp/skunk)
+SKUNK, https://github.com/mackie1985/SKUNK, revision 4604ec351e10b55864f9d6cc22bf1e4a3feb4bb8, Copyright (C) 2026 mackie1985
+GNU Affero General Public License, version 3: crates/guests/cpp/skunk/LICENSE.md. An app built with it is passed on under that
+licence, with its source.
+
+--------------------------------------------------------------------------------
 The guitar rig (crates/guitar/cpp/core)
 Effects of Soundshed Guitar, https://github.com/webprofusion/soundshed-guitar, revision de4a5994317000d4434b59ad9fa357297ec416cf
 GNU Affero General Public License, version 3: crates/guitar/LICENSE. An app built with it is passed on under that licence, with

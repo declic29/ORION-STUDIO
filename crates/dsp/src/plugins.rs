@@ -26,7 +26,7 @@ pub mod valvra;
 
 /// The built-in plugins of other authors that take long to make, so that is not done on the audio thread, and whose
 /// windows find them by their place.
-pub const GUESTS: &[&str] = &[space_verb::ID, guests::tube_channel::ID, guests::voice::ID, guests::mastering::ID];
+pub const GUESTS: &[&str] = &[space_verb::ID, guests::tube_channel::ID, guests::voice::ID, guests::mastering::ID, guests::skunk::ID];
 
 use crate::view::PluginView;
 use crate::{Plugin, PluginInfo};
@@ -44,6 +44,7 @@ pub(crate) static REGISTRY: &[&PluginInfo] = &[
     &guests::tube_channel::INFO,
     &guests::voice::INFO,
     &guests::mastering::INFO,
+    &guests::skunk::INFO,
     &reverb::ROOM_INFO,
     &reverb::PLATE_INFO,
     &space_verb::INFO,
@@ -137,6 +138,7 @@ pub(crate) fn view(id: &str) -> Option<PluginView> {
         guests::tube_channel::ID => PluginView::TubeChannel,
         guests::voice::ID => PluginView::Voice,
         guests::mastering::ID => PluginView::Mastering,
+        guests::skunk::ID => PluginView::Skunk,
         _ => return None,
     })
 }

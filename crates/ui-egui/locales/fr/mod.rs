@@ -2461,6 +2461,168 @@ pub(super) fn translate(source: &str) -> Option<&'static str> {
         "Mid Band" => "Médium",
         "High Band" => "Aigu",
         "Lofi" => "Lo-fi",
+        "Bass and guitar amplifiers, pedals, cabinets and rooms" => "Amplis basse et guitare, pédales, baffles et pièces",
+        "The loudest notes should reach the marks, at -12 dB" => "Les notes les plus fortes doivent atteindre les repères, à -12 dB",
+        "Closes on what is quieter" => "Se ferme sur ce qui est plus faible",
+        "Left and right each go through an amplifier of their own" => "La gauche et la droite passent chacune par leur propre ampli",
+        "Holds the loudest peaks back" => "Retient les crêtes les plus fortes",
+        "Amplifier: {name}" => "Ampli : {name}",
+        "Pedals" => "Pédales",
+        "Pedal {n}" => "Pédale {n}",
+        "Pedal {n} on" => "Pédale {n} active",
+        "Cabinet, Microphones and Room" => "Baffle, micros et pièce",
+        "Mic A" => "Micro A",
+        "Mic B" => "Micro B",
+        "0 %: microphone A alone. 100 %: B alone" => "0 % : micro A seul. 100 % : micro B seul",
+        "Microphones further away, in a room" => "Des micros plus loin, dans une pièce",
+        "Room Type" => "Type de pièce",
+        "How loud the room is" => "Volume de la pièce",
+        "Without a cabinet, the microphones and the room have nothing to pick up" => "Sans baffle, les micros et la pièce n'ont rien à capter",
+        "From the middle of the speaker to its edge" => "Du centre du haut-parleur à son bord",
+        "8x10 Bass" => "Basse 8x10",
+        "4x12 Bass (British)" => "Basse 4x12 (britannique)",
+        "4x10 Bass + Horn" => "Basse 4x10 + trompette",
+        "1x15 Bass (Vintage)" => "Basse 1x15 (vintage)",
+        "1x18 Bass (British)" => "Basse 1x18 (britannique)",
+        "1x12 Open Back" => "1x12 ouvert",
+        "1x12 Open Back (Tweed)" => "1x12 ouvert (tweed)",
+        "1x12 Combo (Californian)" => "Combo 1x12 (californien)",
+        "2x12 Open Back (Alnico)" => "2x12 ouvert (alnico)",
+        "2x12 Open Back (Clean)" => "2x12 ouvert (clair)",
+        "2x12 Closed Back (Vintage)" => "2x12 fermé (vintage)",
+        "4x12 Closed Back (Vintage)" => "4x12 fermé (vintage)",
+        "4x12 Closed Back (Old Green)" => "4x12 fermé (ancien vert)",
+        "4x12 Closed Back (Standard)" => "4x12 fermé (standard)",
+        "4x12 Closed Back (Birch)" => "4x12 fermé (bouleau)",
+        "No Cabinet" => "Sans baffle",
+        "Ribbon" => "Ruban",
+        "Condenser" => "Statique",
+        "Small Booth" => "Petite cabine",
+        "Bedroom" => "Chambre",
+        "Live Room" => "Salle de prise",
+        "Garage" => "Garage",
+        "Classic Tube Bass" => "Basse à lampes classique",
+        "Warm and Round" => "Chaude et ronde",
+        "Modern Slap" => "Slap moderne",
+        "Rock Bass, Driven" => "Basse rock, saturée",
+        "Metal Bass" => "Basse metal",
+        "Studio DI" => "Prise directe studio",
+        "Bass in the Room" => "Basse dans la pièce",
+        "Dual Mono" => "Double mono",
+        "Noise Gate" => "Porte de bruit",
+        "Late-60s American 300W bass head: 6550 power, 5-way midrange, ultra lo / ultra hi" => {
+            "Tête basse américaine de 300 W, fin des années 60 : lampes 6550, médium à 5 positions, Ultra Lo et Ultra Hi"
+        }
+        "Early-80s American solid-state bass head: punchy and bright, voicing filters, 4-band EQ, growling boost" => {
+            "Tête basse américaine à transistors, début des années 80 : percutante et brillante, filtres de timbre, EQ 4 bandes, boost qui grogne"
+        }
+        "70s British 100W bass head: the plexi's fatter, smoother sibling, no bright cap, EL34" => {
+            "Tête basse britannique de 100 W, années 70 : plus grasse et plus douce, lampes EL34"
+        }
+        "Early-80s British 100W bass head (JCM800 era): swept middle, slope control, no master volume, EL34" => {
+            "Tête basse britannique de 100 W, début des années 80 : médium balayable, réglage de pente, sans volume général, lampes EL34"
+        }
+        "Rackmount bass preamp / DI with tube amp emulation, blend and active 3-band EQ" => {
+            "Préampli basse en rack et prise directe, avec simulation d'ampli à lampes, mélange et EQ actif 3 bandes"
+        }
+        "Late-50s American tweed combo, 15W: early break-up, fat compressed overdrive, cathode-biased 6V6, no feedback" => {
+            "Combo tweed américain de 15 W, fin des années 50 : sature tôt, gras et compressé, lampes 6V6"
+        }
+        "Mid-60s American 22W combo: sparkling clean, spring reverb, tremolo, 6V6" => {
+            "Combo américain de 22 W, milieu des années 60 : son clair scintillant, réverbe à ressorts, trémolo, lampes 6V6"
+        }
+        "British class A 30W: EL84 chime, treble boost channel, no feedback, CUT control" => {
+            "Britannique de 30 W en classe A : tintement des EL84, canal à aigus renforcés, réglage Cut"
+        }
+        "Late-60s British 100W: no master volume, jumpable channels, EL34" => {
+            "Britannique de 100 W, fin des années 60 : sans volume général, canaux à ponter, lampes EL34"
+        }
+        "Solid-state 2x60W stereo combo: crystal clean, stereo chorus, spring reverb" => {
+            "Combo stéréo à transistors de 2x60 W : son cristallin, chorus stéréo, réverbe à ressorts"
+        }
+        "Early-80s British 100W master volume: cold-clipper preamp, EL34" => {
+            "Britannique de 100 W à volume général, début des années 80 : préampli mordant, lampes EL34"
+        }
+        "Mid-80s Californian lead amp, 60W: tight, singing cascaded lead, five-band graphic EQ, 6L6" => {
+            "Ampli lead californien de 60 W, milieu des années 80 : serré et chantant, EQ graphique 5 bandes, lampes 6L6"
+        }
+        "Late-80s British 100W: diode-clipped preamp, EL34 power amp" => {
+            "Britannique de 100 W, fin des années 80 : préampli à diodes, puissance EL34"
+        }
+        "Hot-rodded American 100W: cascaded high gain, clean/crunch/overdrive, 6L6" => {
+            "Américain de 100 W survitaminé : fort gain, clair, crunch et saturé, lampes 6L6"
+        }
+        "Late-80s MIDI rack tube preamp into a tube power amp: tight, dry, saturated rack lead and thrash rhythm" => {
+            "Préampli à lampes en rack, fin des années 80 : serré, sec et saturé, pour le lead et la rythmique thrash"
+        }
+        "Early-90s American 100W: modern high gain, vintage/modern, diode or tube rectifier, 6L6" => {
+            "Américain de 100 W, début des années 90 : fort gain moderne, redressement à diodes ou à lampes, 6L6"
+        }
+        "Early-90s American 120W high gain: tight, aggressive, rhythm and lead channels, 6L6" => {
+            "Américain de 120 W à fort gain, début des années 90 : serré et agressif, canaux rythmique et lead, 6L6"
+        }
+        "2000s British two-channel head, 50W: big warm clean, thick saturated mids, reverb, EL34" => {
+            "Tête britannique de 50 W à deux canaux, années 2000 : grand son clair et chaud, médiums épais, réverbe, EL34"
+        }
+        "2010s hot-rodded British 100W: cascaded plexi preamp, master volume, EL34" => {
+            "Britannique de 100 W survitaminé, années 2010 : préampli en cascade, volume général, EL34"
+        }
+        "Treble" => "Aigus",
+        "Middle" => "Médium",
+        "Midrange" => "Médium",
+        "Hi-Mid" => "Haut-médium",
+        "Lo-Mid" => "Bas-médium",
+        "Hi Mids" => "Hauts-médiums",
+        "Lo Mids" => "Bas-médiums",
+        "Mid Contour" => "Creux médium",
+        "Mid Sweep" => "Fréquence médium",
+        "Lo Cut" => "Coupe-bas",
+        "Hi Boost" => "Boost aigu",
+        "Ultra Hi" => "Ultra aigu",
+        "Ultra Lo" => "Ultra grave",
+        "Blend" => "Mélange",
+        "Bright" => "Brillant",
+        "Density" => "Densité",
+        "Intensity" => "Intensité",
+        "Speed" => "Vitesse",
+        "Pedal" => "Pédale",
+        "Wave" => "Forme",
+        "Sat" => "Saturation",
+        "Tight" => "Serré",
+        "Tone Cut" => "Coupe-aigu",
+        "Voicing" => "Couleur",
+        "Master Gain" => "Gain général",
+        "Master 1" => "Général 1",
+        "Output Master" => "Sortie générale",
+        "Lead Drive" => "Saturation lead",
+        "Lead Master" => "Général lead",
+        "Rhythm" => "Rythmique",
+        "Over Drive 1" => "Overdrive 1",
+        "Over Drive 2" => "Overdrive 2",
+        "Overdrive" => "Overdrive",
+        "Post Gain" => "Post-gain",
+        "Pre Gain" => "Pré-gain",
+        "Pre-Amp" => "Préampli",
+        "Repeat Rate" => "Cadence",
+        "Regen" => "Régénération",
+        "Mic Vol" => "Volume micro",
+        "Inst Vol" => "Volume instr.",
+        "Direct Level" => "Son direct",
+        "Voice 1" => "Voix 1",
+        "Voice 2" => "Voix 2",
+        "Jumped" => "Pontés",
+        "Dirty" => "Sale",
+        "Hot" => "Chaud",
+        "Solid State" => "Transistors",
+        "Normal" => "Normal",
+        "Vibrato" => "Vibrato",
+        "Diode" => "Diodes",
+        "Fuzz" => "Fuzz",
+        "Boost" => "Boost",
+        "Mod" => "Modulation",
+        "Switched on" => "Marche",
+        "Switched off" => "Arrêt",
+        "Speaker cabinet" => "Baffle",
         "A bounce is already running" => "Un bounce est déjà en cours",
         "a clip on the timeline, which is removed too." => "un clip de la timeline, qui est aussi retiré.",
         "About" => "À propos",

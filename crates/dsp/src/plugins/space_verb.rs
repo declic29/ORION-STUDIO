@@ -74,7 +74,7 @@ pub static PARAMS: [ParamInfo; ParamId::COUNT] = [
 pub static INFO: PluginInfo = PluginInfo {
     id: ID,
     name: "Space Verb",
-    short_name: "SpaceVerb",
+    short_name: "SpcVerb",
     category: Category::Reverb,
     params: &PARAMS,
     is_instrument: false,
@@ -180,7 +180,7 @@ impl Plugin for SpaceVerb {
 
     fn process(&mut self, io: &mut [Vec<f32>], frames: usize) {
         let ch = self.channels.min(io.len());
-        let frames = frames_in(io, frames, ch);
+        let frames = if ch == 0 { 0 } else { frames_in(io, frames, ch) };
         for (io, pair) in io[..ch].chunks_mut(2).zip(&mut self.pairs) {
             let block = pair.left.len();
             for from in (0..frames).step_by(block) {

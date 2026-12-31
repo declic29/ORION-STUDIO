@@ -4,6 +4,7 @@
 //! Every change goes through `mix.insert_param` and `mix.insert_params`, so it undoes, automates and scripts like any edit.
 
 pub(super) mod mastering;
+pub(super) mod skunk;
 pub(super) mod tube;
 pub(super) mod voice;
 
@@ -150,15 +151,21 @@ fn typed(p: &ParamInfo, shown: fn(&ParamInfo, f32) -> String, text: &str) -> Opt
 
 /// A knob with its name above it and its value below, which is typed too.
 fn knob(app: &mut SoundApp, ui: &mut Ui, cx: &Cx<'_>, (id, name, tip): (&str, &str, &str), cell: Rect, side: f32) {
-    let Some(p) = cx.info.param(id) else { return };
+    let lit = bare_knob(app, ui, cx, (id, name, tip), cell, side);
+    let top = pos2(cell.center().x, cell.center().y - 1.0 - side * 0.5 - 9.0);
+    let size = fitting(ui.painter(), tr(name), regular(11.0), cell.width() - 2.0, 7.5);
+    ui.painter().text(top, Align2::CENTER_CENTER, tr(name), regular(size), if lit { INK } else { DIM });
+}
+
+/// The same without its name; whether the pointer has it.
+fn bare_knob(app: &mut SoundApp, ui: &mut Ui, cx: &Cx<'_>, (id, name, tip): (&str, &str, &str), cell: Rect, side: f32) -> bool {
+    let Some(p) = cx.info.param(id) else { return false };
     let round = Rect::from_center_size(cell.center() - vec2(0.0, 1.0), egui::Vec2::splat(side));
     let resp = ui.interact(round, ui.scope_id().with(("guest_knob", id)), Sense::click_and_drag());
     let v = cx.v(id);
     resp.widget_info(|| egui::WidgetInfo::slider(true, f64::from(v), tr(name)));
     crate::widgets::say_value(&resp, || (cx.shown)(p, v));
     let lit = resp.hovered() || resp.dragged();
-    let top = pos2(cell.center().x, round.top() - 9.0);
-    ui.painter().with_clip_rect(cell.expand2(vec2(3.0, 0.0))).text(top, Align2::CENTER_CENTER, tr(name), regular(11.0), if lit { INK } else { DIM });
     let mut x = turned(ui, p, &resp, v);
     face(ui.painter(), round, p.to_normalized(x), cx.glow);
     show_focus(ui.painter(), round, &resp);
@@ -182,6 +189,7 @@ fn knob(app: &mut SoundApp, ui: &mut Ui, cx: &Cx<'_>, (id, name, tip): (&str, &s
     if !tip.is_empty() && !resp.dragged() {
         resp.on_hover_text(tr(tip));
     }
+    lit
 }
 
 /// A key that is lit while its parameter is on. `names`: on it, and for who can't see it.
@@ -217,10 +225,16 @@ fn press(ui: &Ui, id: impl std::hash::Hash + std::fmt::Debug, r: Rect, (short, n
     clicked
 }
 
+/// The size at which `text` in `font` is no wider than `room`, though never under `least`.
+fn fitting(p: &Painter, text: &str, font: egui::FontId, room: f32, least: f32) -> f32 {
+    let size = font.size;
+    let wide = p.layout_no_wrap(text.to_owned(), font, INK).size().x;
+    (size * (room / wide.max(1.0)).min(1.0)).max(least)
+}
+
 /// Words in the middle of a key, smaller where they wouldn't fit.
 fn fitted(p: &Painter, r: Rect, text: &str, size: f32, ink: Color32) {
-    let wide = p.layout_no_wrap(text.to_owned(), bold(size), ink).size().x;
-    let size = (size * ((r.width() - 8.0) / wide.max(1.0)).min(1.0)).max(8.0);
+    let size = fitting(p, text, bold(size), r.width() - 8.0, 8.0);
     p.with_clip_rect(r).text(r.center(), Align2::CENTER_CENTER, text, bold(size), ink);
 }
 
@@ -559,6 +573,7 @@ pub(super) mod tests {
             (&orion_dsp::plugins::guests::mastering::INFO, plain as fn(&ParamInfo, f32) -> String),
             (&orion_dsp::plugins::guests::voice::INFO, voice::shown),
             (&orion_dsp::plugins::guests::tube_channel::INFO, tube::shown),
+            (&orion_dsp::plugins::guests::skunk::INFO, skunk::shown),
         ];
         for (info, shown) in all {
             for p in info.params.iter().filter(|p| !matches!(p.unit, Unit::Toggle | Unit::Choice)) {

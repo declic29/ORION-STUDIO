@@ -31,6 +31,8 @@ pub enum PluginView {
     Voice,
     /// The mastering chain's own window: the equalizer, the modules in their order and the loudness.
     Mastering,
+    /// Skunk's own window: the amplifier in its colours, the pedals, the cabinet and the room.
+    Skunk,
 }
 
 /// An equalizer's response and its bands.

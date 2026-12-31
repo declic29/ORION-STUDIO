@@ -58,7 +58,8 @@ fn each_plays_every_layout_and_its_window_sees_it() {
 
 #[test]
 fn every_preset_sets_what_there_is_in_range_and_sounds() {
-    let all: [(&Guest, &[Preset]); 3] = [(&ALL[0], &tube_channel::PRESETS), (&ALL[1], &voice::PRESETS), (&ALL[2], &mastering::PRESETS)];
+    let all: [(&Guest, &[Preset]); 4] =
+        [(&ALL[0], &tube_channel::PRESETS), (&ALL[1], &voice::PRESETS), (&ALL[2], &mastering::PRESETS), (&ALL[3], &skunk::PRESETS)];
     for (g, presets) in all {
         for preset in presets {
             for (id, v) in preset.values {
@@ -103,6 +104,69 @@ fn the_parameters_reach_what_they_name() {
     assert!((0.3..0.36).contains(&loud), "a sine under -6 dB: {loud}");
     let bits = |v: f32| after("orion_mastering", &[("dither_bits", v), ("lim_on", 0.0)], 1000.0, 0.0);
     assert!(bits(0.0) < 1e-9 && bits(2.0) > 1e-6, "dither at the end of the list");
+}
+
+#[test]
+fn each_amplifier_of_skunk_has_the_controls_its_panel_names() {
+    let played = |set: &[(&str, f32)]| {
+        let mut p = made("skunk", 1, set);
+        let mut io = vec![tone(110.0, 0.2, 9_600)];
+        play(&mut p, &mut io);
+        assert!(io[0].iter().all(|v| v.is_finite() && v.abs() < 2.0), "{set:?}");
+        rms(&io[0][4_800..])
+    };
+    for (i, amp) in skunk::AMPS.iter().enumerate() {
+        let base = [("amp", i as f32), ("cab", amp.cabinet as f32), ("limiter", 0.0)];
+        let as_it_is = played(&base);
+        assert!((0.003..1.0).contains(&as_it_is), "{}: {as_it_is}", amp.name);
+        // The last ones that say how loud it is, turned down.
+        let down: Vec<(&str, f32)> = amp
+            .controls()
+            .iter()
+            .zip(amp.labels)
+            .filter(|(_, l)| ["Volume", "Master", "Level", "Output", "Vol", "Post Gain"].iter().any(|w| l.contains(w)))
+            .map(|(p, _)| (p.id, p.min))
+            .collect();
+        assert!(!down.is_empty(), "{}", amp.name);
+        assert!(played(&[&base[..], &down].concat()) < as_it_is * 0.5, "{}: {down:?}", amp.name);
+    }
+}
+
+#[test]
+fn skunks_pedals_cabinets_and_room_are_heard() {
+    let played = |set: &[(&str, f32)]| {
+        let mut p = made("skunk", 2, set);
+        let mut io = vec![vec![0.0; 48_000]; 2];
+        for c in &mut io {
+            c[..4_800].copy_from_slice(&tone(220.0, 0.2, 4_800));
+        }
+        play(&mut p, &mut io);
+        (rms(&io[0][..4_800]), rms(&io[0][9_600..24_000]), p.tail_samples())
+    };
+    let dry = played(&[]);
+    assert!(dry.1 < dry.0 * 0.02, "silence after the note: {dry:?}");
+    let hall = played(&[("room_on", 1.0), ("room_type", 4.0), ("room_level", 0.0)]);
+    assert!(hall.1 > dry.1 * 5.0 && hall.2 > 48_000, "the hall rings on: {hall:?} {dry:?}");
+    assert!(played(&[("pedal4_type", 9.0), ("pedal4_k2", 9.0), ("pedal4_k3", 6.0)]).1 > dry.1 * 5.0, "the echo in the last place");
+    let through = |cab: f32| played(&[("cab", cab)]).0;
+    assert!((through(0.0) / through(4.0) - 1.0).abs() > 0.03);
+    for p in 1..=skunk::PEDALS.len() {
+        assert!(played(&[("pedal1_type", p as f32)]).0.is_finite());
+    }
+}
+
+#[test]
+fn a_room_that_is_moved_while_it_plays_comes_in_from_its_own_thread() {
+    let mut p = made("skunk", 2, &[("room_on", 1.0), ("room_type", 0.0), ("room_level", 0.0)]);
+    let short = p.tail_samples();
+    assert!(p.set_param("room_type", 4.0));
+    let late = std::time::Instant::now();
+    while p.tail_samples() <= short && late.elapsed().as_secs() < 20 {
+        let mut io = vec![tone(110.0, 0.1, 480); 2];
+        play(&mut p, &mut io);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(p.tail_samples() > short * 3);
 }
 
 #[test]

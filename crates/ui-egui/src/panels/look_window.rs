@@ -755,7 +755,8 @@ mod tests {
             let picker = h.get_by_label("📋").rect();
             assert!(h.query_by_label("Additive").is_none(), "{color}: an additive color can't be saved");
             // The numbers beside the copy button: red, green, blue, and how opaque only where that can change.
-            let numbers = h.query_all_by_role(Role::SpinButton).filter(|n| n.rect().y_range().contains(picker.center().y)).count();
+            let beside = |n: &egui::Rect| n.y_range().contains(picker.center().y) && (n.center().x - picker.center().x).abs() < 300.0;
+            let numbers = h.query_all_by_role(Role::SpinButton).filter(|n| beside(&n.rect())).count();
             assert_eq!(numbers, if translucent { 4 } else { 3 }, "{color}");
         }
     }

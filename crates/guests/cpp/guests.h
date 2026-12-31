@@ -37,3 +37,4 @@ protected:
 Guest* newTubeChannel();
 Guest* newVoice();
 Guest* newMastering();
+Guest* newSkunk();

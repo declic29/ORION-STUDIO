@@ -2,6 +2,7 @@
 //! its parameters and presets in a file of its own.
 
 pub mod mastering;
+pub mod skunk;
 pub mod tube_channel;
 pub mod voice;
 
@@ -29,7 +30,7 @@ pub struct Preset {
     pub values: &'static [(&'static str, f32)],
 }
 
-pub(crate) const ALL: [Guest; 3] = [tube_channel::GUEST, voice::GUEST, mastering::GUEST];
+pub(crate) const ALL: [Guest; 4] = [tube_channel::GUEST, voice::GUEST, mastering::GUEST, skunk::GUEST];
 
 /// The one with this id.
 pub(crate) fn make(id: &str) -> Option<Hosted> {
@@ -44,6 +45,8 @@ pub struct Hosted {
     #[cfg(not(target_arch = "wasm32"))]
     units: Vec<orion_guests::Guest>,
     channels: usize,
+    /// The most frames at a time.
+    block: usize,
     rate: f32,
     offline: bool,
     keyed: bool,
@@ -58,6 +61,7 @@ impl Hosted {
             #[cfg(not(target_arch = "wasm32"))]
             units: Vec::new(),
             channels: 0,
+            block: 1,
             rate: 48_000.0,
             offline: false,
             keyed: false,
@@ -90,11 +94,16 @@ impl Hosted {
                 self.units.iter_mut().for_each(|u| u.act(what as i32));
             }
             let key = key.and_then(|k| Some((k.first()?, k.get(1).or(k.first())?))).map(|(l, r)| (l.as_slice(), r.as_slice()));
-            for (pair, unit) in io[..ch].chunks_mut(2).zip(&mut self.units) {
-                match pair {
-                    [l, r] => unit.process(&mut l[..frames], Some(&mut r[..frames]), key),
-                    [m] => unit.process(&mut m[..frames], None, key),
-                    _ => {}
+            // Never more at a time than they were made ready for.
+            for from in (0..frames).step_by(self.block) {
+                let to = frames.min(from + self.block);
+                let key = key.and_then(|(l, r)| Some((l.get(from..to)?, r.get(from..to)?)));
+                for (pair, unit) in io[..ch].chunks_mut(2).zip(&mut self.units) {
+                    match pair {
+                        [l, r] => unit.process(&mut l[from..to], Some(&mut r[from..to]), key),
+                        [m] => unit.process(&mut m[from..to], None, key),
+                        _ => {}
+                    }
                 }
             }
             if let Some(unit) = self.units.first().filter(|_| !self.offline) {
@@ -165,6 +174,7 @@ impl Plugin for Hosted {
     fn prepare(&mut self, sample_rate: f32, max_block: usize, channels: usize) {
         self.rate = sane_sr(sample_rate);
         self.channels = sane_channels(channels);
+        self.block = max_block.max(1);
         self.live.set_rate(self.rate);
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -172,10 +182,9 @@ impl Plugin for Hosted {
             // Set before it is made ready, so that it starts as it is set.
             self.update();
             for (i, unit) in self.units.iter_mut().enumerate() {
-                unit.prepare(f64::from(self.rate), max_block, (self.channels - 2 * i).min(2));
+                unit.prepare(f64::from(self.rate), self.block, (self.channels - 2 * i).min(2));
             }
         }
-        let _ = max_block;
         if !self.offline {
             self.live.register();
         }
