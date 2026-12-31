@@ -252,6 +252,7 @@ impl SoundApp {
             machine: Default::default(),
             surface: Default::default(),
             phone: Default::default(),
+            suite_view: Default::default(),
             peripherals: Default::default(),
             click_window: false,
             intro: None,

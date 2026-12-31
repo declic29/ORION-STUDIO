@@ -3,6 +3,7 @@
 use super::musician;
 use super::server::{self, lock};
 use crate::SoundApp;
+use crate::form;
 use crate::localization::text;
 use egui::RichText;
 use orion_model::{OutputPath, Route};
@@ -21,13 +22,9 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
         app.phone.picture = None;
         return;
     }
-    let window = crate::window_style::window(text("Phone Mixer"))
-        .id(egui::Id::unique("Phone Mixer"))
-        .default_pos(ctx.content_rect().center() - egui::vec2(230.0, 250.0));
-    let shown = window.open(&mut open_now).resizable(false).default_width(460.0).show(ctx, |ui| {
-        ui.set_width(460.0);
-        contents(app, ui);
-    });
+    let window =
+        form::window(text("Phone Mixer")).id(egui::Id::unique("Phone Mixer")).default_pos(ctx.content_rect().center() - egui::vec2(230.0, 250.0));
+    let shown = window.open(&mut open_now).resizable(false).default_width(540.0).show(ctx, |ui| form::body(ui, |ui| contents(app, ui)));
     crate::panels::escape_window(ctx, &shown, &mut open_now);
     if !open_now {
         open(app, Some(false));
@@ -35,25 +32,28 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
 }
 
 fn contents(app: &mut SoundApp, ui: &mut egui::Ui) {
-    ui.label(text("Mixes this session from a phone or tablet on the same Wi-Fi, in its browser. The sound stays on this computer."));
-    ui.add_space(6.0);
-    let mut on = app.ui.phones.on;
-    if ui.checkbox(&mut on, text("Allow phones on the local network")).changed() {
-        let _ = super::run(app, &serde_json::json!({"on": on}));
-        app.phone.addresses = server::addresses();
-    }
+    form::card(ui, |ui| {
+        let mut on = app.ui.phones.on;
+        if form::switch(ui, &mut on, text("Allow phones on the local network")).changed() {
+            let _ = super::run(app, &serde_json::json!({"on": on}));
+            app.phone.addresses = server::addresses();
+        }
+        form::note(ui, text("Mixes this session from a phone or tablet on the same Wi-Fi, in its browser. The sound stays on this computer."));
+    });
     if let Some(why) = &app.phone.trouble {
-        ui.colored_label(ui.visuals().error_fg_color, crate::localized_format!("The phone mixer can't start: {why}", why = why));
+        let words = crate::localized_format!("The phone mixer can't start: {why}", why = why);
+        form::notice(ui, crate::theme::Tokens::current().meter_red, words, |_| ());
     }
     if app.phone.server.is_some() {
-        ui.add_space(6.0);
-        what_it_opens(app, ui);
-        connect(app, ui);
+        form::section(ui, text("Connect a phone"), |ui| {
+            what_it_opens(app, ui);
+            ui.add_space(6.0);
+            connect(app, ui);
+            ui.add_space(6.0);
+        });
     }
-    ui.separator();
-    headphones(app, ui);
-    ui.separator();
-    phones(app, ui);
+    form::section(ui, text("Musicians' headphones"), |ui| headphones(app, ui));
+    form::section(ui, text("Paired phones"), |ui| phones(app, ui));
 }
 
 /// The address and the code, to scan or to type.
@@ -110,18 +110,16 @@ fn what_it_opens(app: &mut SoundApp, ui: &mut egui::Ui) {
     let called = |whose: &Option<String>| {
         whose.as_ref().map_or_else(|| text("The whole console").to_owned(), |n| crate::localized_format!("{name}'s headphones", name = n))
     };
-    ui.horizontal(|ui| {
-        let label = ui.label(text("This code opens:"));
+    form::row(ui, text("This code opens:"), |ui, label| {
         let now = called(&app.phone.whose);
-        let combo = egui::ComboBox::from_id_salt("phone-opens").width(230.0).selected_text(now).show_ui(ui, |ui| {
+        let combo = form::list("phone-opens", now).width(230.0).show_ui(ui, |ui| {
             for whose in std::iter::once(None).chain(names.into_iter().map(Some)) {
                 let name = called(&whose);
                 ui.selectable_value(&mut app.phone.whose, whose, name);
             }
         });
-        combo.response.labelled_by(label.id);
+        combo.response.labelled_by(label);
     });
-    ui.add_space(4.0);
 }
 
 fn pair_name(first: u16) -> String {
@@ -145,12 +143,11 @@ fn free_pairs(app: &SoundApp) -> Vec<u16> {
 
 /// The musicians' headphones: those there are, and a new one.
 fn headphones(app: &mut SoundApp, ui: &mut egui::Ui) {
-    ui.label(RichText::new(text("Musicians' headphones")).strong());
-    ui.label(RichText::new(text("Each musician sets the levels in their own headphones, and nothing else. The main mix doesn't change.")).weak());
+    form::note(ui, text("Each musician sets the levels in their own headphones, and nothing else. The main mix doesn't change."));
     let mixes: Vec<(u64, String, String)> =
         musician::mixes(app).map(|t| (t.id.0, t.name.clone(), crate::mix_window::output_name(app, &t.mixer.output))).collect();
     for (id, name, output) in mixes {
-        ui.horizontal(|ui| {
+        form::wide(ui, |ui| {
             ui.label(&name);
             ui.label(RichText::new(output).weak());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -171,17 +168,20 @@ fn headphones(app: &mut SoundApp, ui: &mut egui::Ui) {
     }
     let free = free_pairs(app);
     let Some(first) = free.first().copied() else {
-        ui.label(text("The audio device has no other pair of outputs free. Each pair of headphones needs one, beside the speakers'."));
+        form::empty(ui, text("The audio device has no other pair of outputs free. Each pair of headphones needs one, beside the speakers'."));
         return;
     };
     if !free.contains(&app.phone.new_mix.1) {
         app.phone.new_mix.1 = first;
     }
-    ui.horizontal(|ui| {
-        let name = egui::TextEdit::singleline(&mut app.phone.new_mix.0).hint_text(text("Musician's name")).desired_width(150.0);
+    form::wide(ui, |ui| {
+        let name = egui::TextEdit::singleline(&mut app.phone.new_mix.0)
+            .hint_text(text("Musician's name"))
+            .desired_width(170.0)
+            .margin(egui::Margin::symmetric(8, 5));
         let name = ui.add(name);
         name.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, text("Musician's name")));
-        let combo = egui::ComboBox::from_id_salt("phone-new-pair").selected_text(pair_name(app.phone.new_mix.1)).show_ui(ui, |ui| {
+        let combo = form::list("phone-new-pair", pair_name(app.phone.new_mix.1)).width(130.0).show_ui(ui, |ui| {
             for first in free {
                 ui.selectable_value(&mut app.phone.new_mix.1, first, pair_name(first));
             }
@@ -207,7 +207,7 @@ fn networks(app: &mut SoundApp, ui: &mut egui::Ui) {
     }
     let label = ui.label(text("The page doesn't open? Try another network:"));
     let now = all.get(app.phone.address).map(ToString::to_string).unwrap_or_default();
-    let combo = egui::ComboBox::from_id_salt("phone-network").selected_text(now).show_ui(ui, |ui| {
+    let combo = form::list("phone-network", now).width(170.0).show_ui(ui, |ui| {
         for (i, ip) in all.iter().enumerate() {
             ui.selectable_value(&mut app.phone.address, i, ip.to_string());
         }
@@ -226,15 +226,14 @@ fn picture(link: &str) -> Option<egui::ColorImage> {
 }
 
 fn phones(app: &mut SoundApp, ui: &mut egui::Ui) {
-    ui.label(RichText::new(text("Paired phones")).strong());
     if app.ui.phones.phones.is_empty() {
-        ui.label(text("None yet."));
+        form::empty(ui, text("None yet."));
         return;
     }
     let watching = app.phone.server.as_ref().map(|s| lock(&s.shared.watching).clone()).unwrap_or_default();
     let mut remove = None;
     for phone in &app.ui.phones.phones {
-        ui.horizontal(|ui| {
+        form::wide(ui, |ui| {
             ui.label(if phone.name.is_empty() { "?" } else { &phone.name });
             let connected = watching.contains(&phone.token);
             if let Some(whose) = &phone.headphones {

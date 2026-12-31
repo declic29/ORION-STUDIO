@@ -2,8 +2,8 @@
 //! beat clock, external recorders, and the MIDI inputs.
 
 use crate::SoundApp;
+use crate::form;
 use crate::localization::text;
-use egui::RichText;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Tab {
@@ -54,39 +54,64 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
     if !open_now {
         return;
     }
-    let window = crate::window_style::window(text("Peripherals"))
-        .id(egui::Id::unique("Peripherals"))
-        .default_pos(ctx.content_rect().center() - egui::vec2(340.0, 280.0));
+    let window =
+        form::window(text("Peripherals")).id(egui::Id::unique("Peripherals")).default_pos(ctx.content_rect().center() - egui::vec2(340.0, 280.0));
     let shown = window.open(&mut open_now).default_width(680.0).show(ctx, |ui| {
-        ui.horizontal(|ui| {
-            for (tab, name) in TABS {
-                ui.selectable_value(&mut app.peripherals.tab, tab, text(name));
-            }
-        });
-        ui.separator();
-        match app.peripherals.tab {
+        form::dress(ui);
+        form::tabs(ui, &mut app.peripherals.tab, TABS.map(|(tab, name)| (tab, text(name))), |_| false);
+        form::body(ui, |ui| match app.peripherals.tab {
             Tab::Surfaces => crate::surface::window::contents(app, ui),
             Tab::Synchronization => synchronization(app, ui),
             Tab::Machine => crate::machine::profile(app, ui),
             Tab::Midi => midi(app, ui),
-        }
+        });
     });
     crate::panels::escape_window(ctx, &shown, &mut open_now);
     app.peripherals.open = open_now;
 }
 
 fn synchronization(app: &mut SoundApp, ui: &mut egui::Ui) {
-    ui.label(text("With Online on, playback follows the MIDI timecode that comes in."));
-    crate::panels::synchronization(app, ui);
-    ui.horizontal(|ui| {
-        let label = ui.label(text("Clock offset"));
-        let s = app.engine.session();
-        let rate = s.sample_rate.as_f64();
-        let mut ms = s.edit.value("midi.beat_clock.offset", 0.0) / rate * 1_000.0;
-        let field = egui::DragValue::new(&mut ms).range(-500.0..=500.0).max_decimals(1).suffix(" ms");
-        let hint = text("Makes up for the delay of the connected device: a positive offset sends the clock earlier");
-        if ui.add(field).labelled_by(label.id).on_hover_text(hint).changed() {
-            let _ = app.run("setup.midi_beat_clock", serde_json::json!({"offset": (ms / 1_000.0 * rate).round()}));
+    form::section(ui, text("Timecode"), |ui| {
+        let mut online = app.engine.session().edit.flag("options.transport_online");
+        if form::switch(ui, &mut online, text("Online")).changed() {
+            let _ = app.run("options.transport_online", serde_json::json!({}));
+        }
+        form::value(ui, text("Status"), app.sync_status());
+        form::note(ui, text("With Online on, playback follows the MIDI timecode that comes in."));
+    });
+    form::section(ui, text("MIDI Beat Clock"), |ui| {
+        let mut clock = app.engine.session().edit.flag("midi.beat_clock");
+        if form::switch(ui, &mut clock, text("Send the clock")).changed() {
+            let _ = app.run("setup.midi_beat_clock", serde_json::json!({"enabled": clock}));
+        }
+        form::row(ui, text("MIDI output"), |ui, name| {
+            let to = app.clock_destination();
+            let shown = to.clone().unwrap_or_else(|| text("Choose an output").into());
+            let list = form::list("beat_clock_output", shown).show_ui(ui, |ui| {
+                let ports = orion_playback::sync::output_ports().unwrap_or_default();
+                if ports.is_empty() {
+                    ui.label(text("No MIDI output"));
+                }
+                for port in ports {
+                    if ui.selectable_label(to.as_ref() == Some(&port), &port).clicked() {
+                        let _ = app.run("setup.midi_beat_clock", serde_json::json!({"destination": port}));
+                    }
+                }
+            });
+            list.response.labelled_by(name);
+        });
+        form::row(ui, text("Clock offset"), |ui, name| {
+            let s = app.engine.session();
+            let rate = s.sample_rate.as_f64();
+            let mut ms = s.edit.value("midi.beat_clock.offset", 0.0) / rate * 1_000.0;
+            let field = egui::DragValue::new(&mut ms).range(-500.0..=500.0).max_decimals(1).suffix(" ms");
+            let hint = text("Makes up for the delay of the connected device: a positive offset sends the clock earlier");
+            if ui.add(field).labelled_by(name).on_hover_text(hint).changed() {
+                let _ = app.run("setup.midi_beat_clock", serde_json::json!({"offset": (ms / 1_000.0 * rate).round()}));
+            }
+        });
+        if let Some(why) = app.clock_trouble() {
+            ui.colored_label(crate::theme::Tokens::current().meter_red, why);
         }
     });
 }
@@ -110,10 +135,10 @@ fn outputs(app: &mut SoundApp, ui: &mut egui::Ui) {
     }
     ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(LOOK_AGAIN));
     if app.peripherals.outputs.0.is_empty() {
-        ui.label(RichText::new(text("No MIDI output")).weak());
+        form::empty(ui, text("No MIDI output"));
     }
     for name in app.peripherals.outputs.0.clone() {
-        ui.horizontal(|ui| {
+        form::row(ui, &name, |ui, _| {
             let free = app.peripherals.test.is_none();
             let test = ui.add_enabled(free, egui::Button::new(text("Test")));
             if test.on_hover_text(text("Plays a note on this output")).clicked() {
@@ -124,7 +149,6 @@ fn outputs(app: &mut SoundApp, ui: &mut egui::Ui) {
                     Err(why) => app.peripherals.trouble = format!("{name}: {}", crate::localization::error_text(&why)),
                 }
             }
-            ui.label(&name);
         });
     }
     if !app.peripherals.trouble.is_empty() {
@@ -133,30 +157,27 @@ fn outputs(app: &mut SoundApp, ui: &mut egui::Ui) {
 }
 
 fn midi(app: &mut SoundApp, ui: &mut egui::Ui) {
-    ui.strong(text("Inputs"));
-    ui.label(text("The MIDI devices heard on armed tracks. A device plugged in later joins the list."));
-    ui.add_space(4.0);
     let ports: Vec<(String, bool, bool)> =
         app.midi_inputs.as_ref().map(|m| m.ports().iter().map(|p| (p.name.clone(), p.enabled, p.open)).collect()).unwrap_or_default();
-    if ports.is_empty() {
-        ui.label(RichText::new(text("No MIDI input")).weak());
-    }
-    for (name, mut on, heard) in ports {
-        let surface = app.ui.surfaces.units.iter().any(|u| u.input == name);
-        ui.horizontal(|ui| {
-            if ui.add_enabled(!surface, egui::Checkbox::new(&mut on, name.as_str())).changed() {
+    form::section(ui, text("Inputs"), |ui| {
+        if ports.is_empty() {
+            form::empty(ui, text("No MIDI input"));
+        }
+        for (name, mut on, heard) in ports {
+            let surface = app.ui.surfaces.units.iter().any(|u| u.input == name);
+            if ui.add_enabled_ui(!surface, |ui| form::switch(ui, &mut on, &name)).inner.changed() {
                 let _ = app.run("setup.midi_input_devices", serde_json::json!({ if on { "enable" } else { "disable" }: [name] }));
             }
             if surface {
-                ui.label(RichText::new(text("control surface")).weak());
+                form::note(ui, text("control surface"));
             } else if on && !heard {
-                ui.label(RichText::new(text("in use by another program")).small());
+                form::note(ui, text("in use by another program"));
             }
-        });
-    }
-    ui.add_space(8.0);
-    ui.strong(text("Outputs"));
-    ui.label(text("The devices that the clock, control surfaces and external recorders can use."));
-    ui.add_space(4.0);
-    outputs(app, ui);
+        }
+        form::note(ui, text("The MIDI devices heard on armed tracks. A device plugged in later joins the list."));
+    });
+    form::section(ui, text("Outputs"), |ui| {
+        outputs(app, ui);
+        form::note(ui, text("The devices that the clock, control surfaces and external recorders can use."));
+    });
 }

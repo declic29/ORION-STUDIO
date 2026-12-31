@@ -126,7 +126,7 @@ fn instrument_tracks_list_instruments_in_the_insert_menu() {
     for _ in 0..6 {
         step(&mut h);
     }
-    let slot = h.get_by_label("Insert A for VI").rect();
+    let slot = h.get_by_label("Insert 1 for VI").rect();
     assert!(h.ctx.content_rect().contains(slot.center()), "the named insert slot is visible after scrolling");
     press(&mut h, slot.center(), PointerButton::Secondary, Modifiers::NONE);
     assert!(h.query_by_label("Instruments").is_some(), "right-clicking the named insert slot opened its menu");
@@ -162,7 +162,7 @@ fn picking_an_instrument_from_a_filled_insert_slot_keeps_the_insert() {
     for _ in 0..6 {
         step(&mut h);
     }
-    let slot = h.get_by_label("Insert A for VI").rect();
+    let slot = h.get_by_label("Insert 1 for VI").rect();
     assert!(h.ctx.content_rect().contains(slot.center()), "the named insert slot is visible after scrolling");
     press(&mut h, slot.center(), PointerButton::Secondary, Modifiers::NONE);
     assert!(h.query_by_label("Instruments").is_some(), "right-clicking the filled insert slot opened its menu");
@@ -195,7 +195,7 @@ fn a_hidden_instrument_stays_out_of_the_insert_menus_instruments() {
     for _ in 0..6 {
         step(&mut h);
     }
-    let slot = h.get_by_label("Insert A for VI").rect();
+    let slot = h.get_by_label("Insert 1 for VI").rect();
     press(&mut h, slot.center(), PointerButton::Secondary, Modifiers::NONE);
     let instruments = h.get_by_label("Instruments").rect().center();
     h.state_mut().synthetic.push(Event::PointerMoved(instruments));
@@ -287,7 +287,7 @@ fn hosted_param_menu_lists_only_automatable_params() {
         step(&mut h);
     }
     let shown = h.get_by_role_and_label(Role::ComboBox, "Track view for Kick").value();
-    assert!(shown.as_deref().is_some_and(|v| v.starts_with("Gain") && v.contains("Insert A")), "the selector names the knob, not its id: {shown:?}");
+    assert!(shown.as_deref().is_some_and(|v| v.starts_with("Gain") && v.contains("Insert 1")), "the selector names the knob, not its id: {shown:?}");
 }
 
 #[test]
@@ -741,10 +741,10 @@ fn the_instruments_column_has_a_slot_on_every_track_that_can_have_an_instrument(
     // `mix.insert` refuses an instrument now; a session saved before it did can still hold one.
     app.engine.session_mut().track_mut(bass).unwrap().mixer.inserts[0] = Some(orion_model::Insert::new(instrument.id));
     let (h, ..) = header_harness(app, "Keys", "medium", "view.edit_instruments");
-    let slots = ["Instrument for Keys", "Instrument for Seq", "Instrument for Bass", "Insert A for Bass", "Instrument for Vox", "Insert A for Vox"];
+    let slots = ["Instrument for Keys", "Instrument for Seq", "Instrument for Bass", "Insert 1 for Bass", "Instrument for Vox", "Insert 1 for Vox"];
     // A filled slot's name starts with its plugin's name, so the slots are found by the end of it.
     let shown: Vec<_> = slots.into_iter().filter(|slot| h.query_all_by_label_contains(slot).next().is_some()).collect();
-    assert_eq!(shown, ["Instrument for Keys", "Instrument for Seq", "Insert A for Bass"]);
+    assert_eq!(shown, ["Instrument for Keys", "Instrument for Seq", "Insert 1 for Bass"]);
 }
 
 /// The Instruments column has the MIDI input of an instrument or MIDI track, the one its Input selector in the I/O column has (#1921).

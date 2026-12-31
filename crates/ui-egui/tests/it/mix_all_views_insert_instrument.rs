@@ -39,11 +39,11 @@ fn an_insert_instrument_shown_twice_is_two_controls() {
         h.step();
     }
     // One egui id drawn twice is one accessibility node; two controls are two.
-    let nodes = h.query_all_by_label("Insert A for Vox").count();
-    assert_eq!(nodes, 2, "the Instrument section's copy and Insert A are separate controls");
+    let nodes = h.query_all_by_label("Insert 1 for Vox").count();
+    assert_eq!(nodes, 2, "the Instrument section's copy and Insert 1 are separate controls");
 }
 
-/// Vox's plugin window opened from the Instrument section's copy of Insert A, closed after the
+/// Vox's plugin window opened from the Instrument section's copy of Insert 1, closed after the
 /// Instruments view is hidden, gives focus to the copy still shown, in the Inserts row; showing
 /// Instruments again later doesn't pull the focus over to that copy.
 #[test]
@@ -68,14 +68,14 @@ fn closing_a_window_opened_from_a_hidden_copy_focuses_the_copy_shown() {
     h.run_steps(4);
     // The Instrument section is above the Inserts rows: its copy is the higher one.
     let copies = |h: &egui_kittest::Harness<'_, SoundApp>| {
-        let mut c: Vec<_> = h.query_all_by_label("Insert A for Vox").map(|n| (n.rect().min.y, n.is_focused())).collect();
+        let mut c: Vec<_> = h.query_all_by_label("Insert 1 for Vox").map(|n| (n.rect().min.y, n.is_focused())).collect();
         c.sort_by(|a, b| a.0.total_cmp(&b.0));
         c
     };
     let icons =
-        |h: &egui_kittest::Harness<'_, SoundApp>| h.query_all_by_label("Window of Insert A for Vox").map(|n| n.rect().min.y).fold(f32::MAX, f32::min);
+        |h: &egui_kittest::Harness<'_, SoundApp>| h.query_all_by_label("Window of Insert 1 for Vox").map(|n| n.rect().min.y).fold(f32::MAX, f32::min);
     let top = icons(&h);
-    h.query_all_by_label("Window of Insert A for Vox").find(|n| n.rect().min.y == top).expect("the Instrument section's copy").click();
+    h.query_all_by_label("Window of Insert 1 for Vox").find(|n| n.rect().min.y == top).expect("the Instrument section's copy").click();
     h.run_steps(4);
     assert_eq!(h.state().ui.plugin_windows, [(vox, 0)], "the click opened the plugin's window");
     h.state_mut().run("view.mix_section", json!({"section": "instruments"})).unwrap();

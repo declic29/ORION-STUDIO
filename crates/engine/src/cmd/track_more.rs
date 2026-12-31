@@ -92,7 +92,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             "track.bypass_inserts_ae",
-            "Inserts A-E",
+            "Inserts 1-5",
             ["Track", "Bypass Inserts"],
             Some("Shift+2"),
             "{tracks?, bypass?: bool}",
@@ -101,7 +101,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             "track.bypass_inserts_fj",
-            "Inserts F-J",
+            "Inserts 6-10",
             ["Track", "Bypass Inserts"],
             Some("Shift+3"),
             "{tracks?, bypass?: bool}",
@@ -137,7 +137,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             "track.mute_sends_ae",
-            "Sends A-E",
+            "Sends 1-5",
             ["Track", "Mute Sends"],
             Some("Shift+4"),
             "{tracks?, mute?: bool} (toggles when omitted)",
@@ -146,7 +146,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             "track.mute_sends_fj",
-            "Sends F-J",
+            "Sends 6-10",
             ["Track", "Mute Sends"],
             Some("Shift+5"),
             "{tracks?, mute?: bool} (toggles when omitted)",
@@ -1332,7 +1332,7 @@ mod tests {
         let gtr = e.session().track_by_name("Gtr").unwrap().id;
         e.execute("track.load_preset", &json!({"path": path, "tracks": [gtr.0]})).unwrap();
         let lanes: Vec<_> = e.session().track(gtr).unwrap().automation.iter().map(|l| l.param.label()).collect();
-        assert_eq!(lanes, ["insert A threshold", "send B level", "volume"], "the same plugin, the send that stays, and the fader");
+        assert_eq!(lanes, ["insert 1 threshold", "send 2 level", "volume"], "the same plugin, the send that stays, and the fader");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

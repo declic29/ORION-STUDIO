@@ -18,7 +18,7 @@ fn gain_id() -> String {
     found.into_iter().find(|d| d.name == "Fixture Gain").expect("fixture").id
 }
 
-/// A mono track playing a constant `DC` through Fixture Gain on insert A, panned center.
+/// A mono track playing a constant `DC` through Fixture Gain on insert 1, panned center.
 fn session() -> (Session, TrackId) {
     let mut s = Session::default();
     s.pool.insert(SourceId(1), Arc::new(SourceAudio::new(AudioBuffer { sample_rate: 48_000, channels: vec![vec![DC; LEN]] })));

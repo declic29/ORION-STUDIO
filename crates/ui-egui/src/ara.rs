@@ -114,7 +114,7 @@ fn edit(app: &mut SoundApp, p: &Value) -> Result<Value, String> {
         }
         match t.mixer.inserts.get(orion_mix::ARA_SLOT).and_then(Option::as_ref) {
             Some(i) if i.plugin == plugin => {}
-            Some(_) => return Err(format!("{}: insert A is taken; an ARA plugin works there, so move that plugin down first", t.name)),
+            Some(_) => return Err(format!("{}: insert 1 is taken; an ARA plugin works there, so move that plugin down first", t.name)),
             None => to_insert.push(*id),
         }
     }

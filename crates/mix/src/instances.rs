@@ -65,9 +65,11 @@ pub fn follow_rigs(s: &Session) {
 /// Whether an insert's instance is made off the audio thread in realtime use: a hosted third-party
 /// plugin, or the IR Reverb, which plans its transforms when it is made and works a response out
 /// when it is given one (far longer than an audio block), and frees all of that when it goes; or the
-/// preamp, whose circuit takes as long to build, and the guitar rig, whose amplifiers do.
+/// preamp, whose circuit takes as long to build, and the guitar rig, whose amplifiers do; or another of the guests.
 pub fn made_outside(ins: &Insert) -> bool {
-    is_third_party(&ins.plugin) || [orion_dsp::plugins::convolution::INFO.id, orion_dsp::plugins::valvra::ID, GUITAR].contains(&ins.plugin.as_str())
+    is_third_party(&ins.plugin)
+        || orion_dsp::plugins::GUESTS.contains(&ins.plugin.as_str())
+        || [orion_dsp::plugins::convolution::INFO.id, orion_dsp::plugins::valvra::ID, GUITAR].contains(&ins.plugin.as_str())
 }
 
 /// A plugin instance a session needs that is made off the audio thread in realtime use: which
@@ -171,7 +173,8 @@ pub fn create_spec_instance(spec: &InstanceSpec, s: &Session, sample_rate: f32, 
         return Some(NewInstance { plugin, refused_state: false });
     }
     let mut made = create_instance_for(&spec.id, spec.state.as_deref(), sample_rate, max_block, spec.ch, false, spec.keyed)?;
-    if spec.id == orion_dsp::plugins::valvra::ID
+    let guest = orion_dsp::plugins::GUESTS.contains(&spec.id.as_str());
+    if (guest || spec.id == orion_dsp::plugins::valvra::ID)
         && let Some(ins) = s.track(spec.track).and_then(|t| t.mixer.inserts.get(spec.slot)?.as_ref())
     {
         // It is made ready for its settings, not for the defaults and then for them.
@@ -179,6 +182,9 @@ pub fn create_spec_instance(spec: &InstanceSpec, s: &Session, sample_rate: f32, 
             made.plugin.set_param(id, *value);
         }
         made.plugin.prepare(sample_rate, max_block, spec.ch);
+    }
+    if guest {
+        made.plugin.set_place(spec.track.0, spec.slot);
     }
     if spec.id == GUITAR
         && let Some(ins) = s.track(spec.track).and_then(|t| t.mixer.inserts.get(spec.slot)?.as_ref())

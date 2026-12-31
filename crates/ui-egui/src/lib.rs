@@ -36,6 +36,7 @@ mod downmix_window;
 pub mod edit_window;
 mod export;
 pub mod fonts;
+mod form;
 pub mod framework;
 pub mod icons;
 pub mod import;
@@ -261,6 +262,10 @@ pub struct UiState {
     pub machine: usize,
     /// The control surfaces, and the commands of their keys.
     pub surfaces: surface::Settings,
+    /// The height that the MIDI editor's velocity lane was dragged to; 0 is the one it comes with.
+    pub midi_velocity_height: f32,
+    /// The width that the settings of the MIDI editor's window were dragged to; 0 is the one they come with.
+    pub midi_settings_width: f32,
     /// The mixer on phones: whether it is on, and the phones that were paired.
     pub phones: phone::Settings,
     /// The Mix window's Delay Compensation view in milliseconds, not samples.
@@ -468,6 +473,8 @@ impl Default for UiState {
             machines: Vec::new(),
             machine: 0,
             surfaces: Default::default(),
+            midi_velocity_height: 0.0,
+            midi_settings_width: 0.0,
             phones: Default::default(),
             delays_in_ms: false,
             show_system_usage: false,
@@ -1232,6 +1239,7 @@ pub struct SoundApp {
     pub(crate) machine: machine::Machine,
     pub(crate) surface: surface::Surface,
     pub(crate) phone: phone::PhoneMixer,
+    pub(crate) suite_view: dialogs::Suite,
     pub(crate) peripherals: peripherals::Peripherals,
     pub(crate) click_window: bool,
     pub(crate) intro: Option<intro::Intro>,

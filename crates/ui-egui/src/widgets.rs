@@ -238,6 +238,12 @@ pub(crate) fn say_value(resp: &Response, shown: impl FnOnce() -> String) {
     });
 }
 
+/// Names a slider that has no label of its own.
+pub(crate) fn named_slider(resp: Response, name: &str) -> Response {
+    resp.ctx.accesskit_node_builder(resp.id, |node| node.set_label(name));
+    resp
+}
+
 /// A toolbar button with an icon; `on` draws the blue selected state.
 pub fn icon_button(ui: &mut Ui, size: egui::Vec2, icon: &str, on: bool, tip: &str) -> Response {
     let t = Tokens::current();

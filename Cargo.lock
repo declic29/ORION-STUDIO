@@ -5306,6 +5306,7 @@ dependencies = [
  "craft-audio-dsp",
  "log",
  "orion-guitar",
+ "orion-space-verb",
  "orion-valvra",
  "proptest",
  "rustfft",
@@ -5445,6 +5446,10 @@ dependencies = [
  "web-time",
  "windows-registry",
 ]
+
+[[package]]
+name = "orion-space-verb"
+version = "0.21.0"
 
 [[package]]
 name = "orion-studio"

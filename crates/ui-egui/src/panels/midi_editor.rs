@@ -15,11 +15,16 @@ use orion_midi::harmony::Key as MusicKey;
 use orion_model::{ClipContent, ClipId, Session, Tool, TrackId};
 use orion_time::TICKS_PER_QUARTER;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 const KEY_W: f32 = 48.0;
 /// A pitch's row before any zoom, in points.
 const ROW_H: f32 = 9.0;
 const VEL_H: f32 = 64.0;
+/// The lowest velocity lane.
+const VEL_LEAST: f32 = 34.0;
+/// The height from which it has lines to read the velocities against, and their numbers.
+const VEL_TALL: f32 = 96.0;
 /// Roll rows for white and black keys.
 const ROW_WHITE: Color32 = Color32::from_rgb(40, 40, 42);
 const ROW_BLACK: Color32 = Color32::from_rgb(30, 30, 32);
@@ -932,9 +937,10 @@ pub fn show(app: &mut SoundApp, ui: &mut Ui) {
         app.midi.lanes.open_with(cid, sequence);
     }
     let foot = bottom;
-    let bottom = bottom - app.midi.lanes.height(bottom - VEL_H - 4.0 - body_top);
+    let vel_h = velocity_height(app, bottom - body_top);
+    let bottom = bottom - app.midi.lanes.height(bottom - vel_h - 4.0 - body_top);
     let lane_area = Rect::from_min_max(pos2(full.min.x + key_w, bottom - 2.0), pos2(full.max.x - 4.0, foot - 2.0));
-    let roll = Rect::from_min_max(pos2(full.min.x + key_w, body_top), pos2(full.max.x - 4.0, bottom - VEL_H - 4.0));
+    let roll = Rect::from_min_max(pos2(full.min.x + key_w, body_top), pos2(full.max.x - 4.0, bottom - vel_h - 4.0));
     let keys = Rect::from_min_max(pos2(full.min.x, roll.min.y), pos2(roll.min.x, roll.max.y));
     let vel = Rect::from_min_max(pos2(roll.min.x, roll.max.y + 4.0), pos2(roll.max.x, bottom - 2.0));
     // Vertical range: centre on a clip's notes the first time the roll shows it.
@@ -1009,6 +1015,8 @@ pub fn show(app: &mut SoundApp, ui: &mut Ui) {
     let busy = own_window && others::press(app, ui, &g, cid);
     let painter = ui.painter().with_clip_rect(roll.union(keys));
     draw_roll_background(&painter, &g, (&s.tempo, base_tick), !own_window, orion_engine::cmd::midi_editor_key(&s));
+    // No note goes over the keys at the left.
+    let painter = painter.with_clip_rect(roll);
     // Other tracks' notes behind the edited ones; they take no part in editing.
     if own_window {
         others::draw(app, &painter, &g, &s, (cid, base_tick));
@@ -1021,10 +1029,11 @@ pub fn show(app: &mut SoundApp, ui: &mut Ui) {
     draw_notes(app, &painter, &g, base);
     let tool = MidiEditorTool::current(&s);
     note_pointer(app, ui, &g, (track, cid), tool, s.edit.tool == Tool::Pencil, (&roll_label, playhead, busy));
+    let lit = others::playing(app, &g, &s, (cid, base_tick));
     if let Some(rows) = &drum_rows {
-        drums::names(app, ui, &g, rows, track);
+        drums::names(app, ui, &g, rows, (track, &lit));
     } else {
-        piano_keys(app, ui, &g, track);
+        piano_keys(app, ui, &g, (track, &lit));
     }
     // A gesture or key that edits re-sorts the notes and remaps the selection, so each handler reads the notes as the
     // one before it left them.
@@ -1035,6 +1044,7 @@ pub fn show(app: &mut SoundApp, ui: &mut Ui) {
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("orion-midi-roll"), g.roll));
     clip_edges::show(app, ui, &g, cid);
     velocity_lane(app, ui, &g, cid, base, full.min.x + 6.0);
+    velocity_edge(app, ui, &g, full.min.x);
     lanes::show(app, ui, &g, cid, lane_area, full.min.x, base);
     if own_window {
         ruler::show(app, ui, &g, cid, bars);
@@ -2119,8 +2129,8 @@ fn trim_feedback(app: &SoundApp, ui: &Ui, g: &Roll<'_>, resp: &egui::Response) {
 /// The pointer does not give them the keyboard, which stays with the roll and the transport. They
 /// are one stop in the Tab order: with the focus, Up and Down (Shift: an octave) choose a key, which
 /// is announced, and Enter or Space sounds it for a moment. The key that sounds is lit, so the sound is
-/// not the only sign that it played.
-fn piano_keys(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, track: TrackId) {
+/// not the only sign that it played; so are those the playhead is on, `lit`, in their track's colour.
+fn piano_keys(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, (track, lit): (TrackId, &BTreeMap<u8, Color32>)) {
     let t = Tokens::current();
     let id = ui.scope_id().with("midi_piano_keys");
     let cursor = app.midi.key.unwrap_or(60);
@@ -2173,6 +2183,9 @@ fn piano_keys(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, track: TrackId) {
     // Light the key that sounds, and ring the chosen one while the keys have the focus.
     let painter = ui.painter().with_clip_rect(g.keys);
     let key_rect = |pitch: u8| Rect::from_min_size(pos2(g.keys.min.x, g.y_of(i32::from(pitch))), vec2(KEY_W - 2.0, g.row_h - 1.0));
+    for (pitch, ink) in lit {
+        painter.rect_filled(key_rect(*pitch), 1.0, *ink);
+    }
     if let Some(pitch) = app.midi.audition.sounding(track) {
         painter.rect_filled(key_rect(pitch), 1.0, t.mode_on);
     }
@@ -2243,6 +2256,48 @@ fn note_keys(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, cid: ClipId) {
     }
 }
 
+/// The velocity lane's height as it was dragged, which leaves the notes a part of the `room` they share.
+fn velocity_height(app: &SoundApp, room: f32) -> f32 {
+    let asked = if app.ui.midi_velocity_height > 0.0 { app.ui.midi_velocity_height } else { VEL_H };
+    asked.min(room * 0.6).max(VEL_LEAST)
+}
+
+/// The edge between the notes and their velocities: dragged up it makes these higher, and a double-click gives them back
+/// the height they come with.
+fn velocity_edge(app: &mut SoundApp, ui: &Ui, g: &Roll<'_>, left: f32) {
+    let edge = Rect::from_min_max(pos2(left, g.roll.max.y - 1.0), pos2(g.vel.max.x, g.vel.min.y + 2.0));
+    let resp = ui.interact(edge, ui.scope_id().with("midi_velocity_edge"), Sense::CLICK | Sense::DRAG);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::ResizeVertical);
+    let tip = crate::localization::text("Drag: make the velocities higher or lower. Double-click: as they were");
+    let resp = if resp.dragged() { resp } else { resp.on_hover_text(tip) };
+    if resp.hovered() || resp.dragged() {
+        ui.painter().hline(edge.x_range(), edge.center().y, Stroke::new(2.0, Tokens::current().accent));
+    }
+    if resp.double_clicked() {
+        app.ui.midi_velocity_height = 0.0;
+    } else if resp.dragged()
+        && let Some(at) = resp.interact_pointer_pos()
+    {
+        app.ui.midi_velocity_height = (g.vel.max.y + 2.0 - at.y - 2.0).max(VEL_LEAST).round();
+        ui.ctx().request_repaint();
+    }
+}
+
+/// How far the loudest note is above the quietest: a high lane has room for its number.
+fn velocity_travel(vel: Rect) -> f32 {
+    vel.height() - if vel.height() >= VEL_TALL { 14.0 } else { 4.0 }
+}
+
+/// The lines that a high velocity lane has, each with its value.
+fn velocity_marks(ui: &Ui, vel: Rect, y_of: impl Fn(u8) -> f32) {
+    let t = Tokens::current();
+    let painter = ui.painter().with_clip_rect(vel.with_min_x(vel.min.x - KEY_W).intersect(ui.clip_rect()));
+    for at in [32, 64, 96, 127] {
+        painter.hline(vel.x_range(), y_of(at), Stroke::new(1.0, Color32::from_rgb(52, 52, 56)));
+        painter.text(pos2(vel.min.x - 4.0, y_of(at).max(vel.min.y + 5.0)), Align2::RIGHT_CENTER, at, regular(8.0), t.text_dim);
+    }
+}
+
 /// The velocity lane under the roll.
 fn velocity_lane(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, cid: ClipId, base: Color32, label_x: f32) {
     let Roll { sequence, vel, .. } = *g;
@@ -2252,9 +2307,15 @@ fn velocity_lane(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, cid: ClipId, bas
     ui.painter().text(pos2(label_x, vel.center().y), Align2::LEFT_CENTER, crate::localization::text("Velocity"), regular(10.0), t.text_dim);
     let vresp = ui.interact(vel, ui.scope_id().with(("vel", cid.0)), Sense::click_and_drag());
     let lane = ui.painter().with_clip_rect(vel.expand(3.0).intersect(ui.clip_rect()));
+    let tall = vel.height() >= VEL_TALL;
+    let y_of = |v: u8| vel.max.y - 2.0 - velocity_travel(vel) * f32::from(v) / 127.0;
+    if tall {
+        velocity_marks(ui, vel, y_of);
+    }
+    let mut written = f32::NEG_INFINITY;
     for (i, n) in sequence.notes.iter().enumerate() {
         let x = g.x_of(n.start);
-        let h = (vel.height() - 4.0) * f32::from(n.velocity) / 127.0;
+        let h = vel.max.y - 2.0 - y_of(n.velocity);
         let col = if app.midi.selected.contains(&i) {
             Color32::WHITE
         } else if orion_midi::is_muted(n) {
@@ -2264,6 +2325,11 @@ fn velocity_lane(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, cid: ClipId, bas
         };
         lane.line_segment([pos2(x + 1.0, vel.max.y - 2.0), pos2(x + 1.0, vel.max.y - 2.0 - h)], Stroke::new(3.0, col));
         lane.circle_filled(pos2(x + 1.0, vel.max.y - 2.0 - h), 2.5, col);
+        // Its number, where there is room for one.
+        if tall && x - written >= 20.0 {
+            written = x;
+            lane.text(pos2(x + 1.0, vel.max.y - 5.0 - h), Align2::CENTER_BOTTOM, n.velocity, regular(8.5), col);
+        }
     }
     if let Some(down) = ui.input(|i| primary_press(&i.events)) {
         app.midi.vel_press = Some(down).filter(|(p, _)| vel.contains(*p));
@@ -2459,7 +2525,7 @@ fn velocity_drag_step(drag: &mut VelocityDrag, notes: &[orion_midi::Note], vel: 
         drag.end();
         return None;
     }
-    let per_point = 127.0 / (vel.height() - 4.0).max(1.0);
+    let per_point = 127.0 / velocity_travel(vel).max(1.0);
     let delta = ((drag.press_y - y) * per_point).round() as i64;
     let values = drag_values(&drag.start, delta);
     if values.iter().zip(&drag.expect).all(|(&v, n)| v == i64::from(n.velocity)) {

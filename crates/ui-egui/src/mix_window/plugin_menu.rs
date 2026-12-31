@@ -320,10 +320,10 @@ fn move_or_copy_menus(app: &mut SoundApp, ui: &mut Ui, id: TrackId, slot: usize)
                 for (t, name, slots) in &tracks {
                     let entry = ui.menu_button(name.as_str(), |ui| {
                         for (k, used) in slots.iter().enumerate().filter(|(k, _)| (*t, *k) != (id, slot)) {
-                            let letter = char::from(b'A'.saturating_add(k as u8));
+                            let number = k + 1;
                             let text = match used {
-                                Some(p) => crate::localized_format!("Insert {letter}: {plugin}", letter = letter, plugin = p),
-                                None => crate::localized_format!("Insert {letter}", letter = letter),
+                                Some(p) => crate::localized_format!("Insert {number}: {plugin}", number = number, plugin = p),
+                                None => crate::localized_format!("Insert {number}", number = number),
                             };
                             if ui.button(text).clicked() {
                                 let to = crate::InsertDrag { track: *t, slot: k };

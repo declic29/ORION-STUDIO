@@ -2,6 +2,7 @@
 //! (`orion-transcribe`), off the UI thread; its files are downloaded once.
 
 use crate::SoundApp;
+use crate::form;
 use crate::localization::text;
 use craft_update::http::{Stop, Transfer, finished};
 use orion_engine::cmd::clip_sound::{CLIP_SOUND, ClipSound, clip_sound};
@@ -249,9 +250,8 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
     if !open {
         return;
     }
-    let window =
-        crate::window_style::window(text("Transcribe")).id(egui::Id::unique("Transcribe")).open(&mut open).default_width(400.0).resizable(false);
-    let shown = window.show(ctx, |ui| body(app, ui));
+    let window = form::window(text("Transcribe")).id(egui::Id::unique("Transcribe")).open(&mut open).default_width(480.0).resizable(false);
+    let shown = window.show(ctx, |ui| form::body(ui, |ui| body(app, ui)));
     crate::panels::escape_window(ctx, &shown, &mut open);
     app.transcriber.open = open;
 }
@@ -265,37 +265,35 @@ fn body(app: &mut SoundApp, ui: &mut egui::Ui) {
     let clip = app.transcriber.clip.filter(|c| crate::dialogs::audio_clip(s, *c).is_some());
     let clip = clip.or_else(|| crate::dialogs::selected_audio_clip(&app.engine));
     let found = clip.and_then(|c| s.find_clip(c)).map(|(_, c)| (c.name.clone(), orion_engine::cmd::transcript::of_clip(s, c)));
-    match &found {
-        Some((name, _)) => ui.strong(name),
-        None => ui.label(text("Select an audio clip.")),
-    };
-    ui.add_space(6.0);
-    let all = |l: Option<&'static str>| l.map_or_else(|| text("Found automatically"), language_name);
-    ui.horizontal(|ui| {
-        let label = ui.label(text("Language"));
-        let shown = egui::ComboBox::from_id_salt("transcribe-language").selected_text(all(app.transcriber.language)).show_ui(ui, |ui| {
-            for l in std::iter::once(None).chain(NAMED.iter().map(|(c, _)| Some(*c))) {
-                if ui.selectable_value(&mut app.transcriber.language, l, all(l)).clicked() {
-                    let _ = app.run("setup.transcription_settings", json!({"language": l.unwrap_or("auto")}));
-                }
-            }
-        });
-        shown.response.labelled_by(label.id);
+    form::card(ui, |ui| match &found {
+        Some((name, _)) => form::value(ui, text("Clip"), name),
+        None => form::empty(ui, text("Select an audio clip.")),
     });
-    for (model, label) in [(Model::Accurate, "Accurate: fewer mistakes"), (Model::Fast, "Fast: about twice as quick")] {
-        ui.radio_value(&mut app.transcriber.model, model, text(label));
-    }
-    ui.add_space(6.0);
+    form::section(ui, text("Settings"), |ui| {
+        let all = |l: Option<&'static str>| l.map_or_else(|| text("Found automatically"), language_name);
+        form::row(ui, text("Language"), |ui, name| {
+            let shown = form::list("transcribe-language", all(app.transcriber.language)).width(210.0).show_ui(ui, |ui| {
+                for l in std::iter::once(None).chain(NAMED.iter().map(|(c, _)| Some(*c))) {
+                    if ui.selectable_value(&mut app.transcriber.language, l, all(l)).clicked() {
+                        let _ = app.run("setup.transcription_settings", json!({"language": l.unwrap_or("auto")}));
+                    }
+                }
+            });
+            shown.response.labelled_by(name);
+        });
+        for (model, label) in [(Model::Accurate, "Accurate: fewer mistakes"), (Model::Fast, "Fast: about twice as quick")] {
+            form::wide(ui, |ui| ui.radio_value(&mut app.transcriber.model, model, text(label)));
+        }
+    });
     let model = app.transcriber.model;
     let there = app.models_folder.as_ref().is_some_and(|d| model.files().iter().all(|f| finished(&d.join(f.name), f.bytes)));
     if !there {
         let n = model.bytes() / 1_000_000;
-        let note = crate::localized_format!("The first time, {n} MB are downloaded. After that it works without the Internet.", n = n);
-        ui.label(egui::RichText::new(note).small());
+        form::note(ui, crate::localized_format!("The first time, {n} MB are downloaded. After that it works without the Internet.", n = n));
     }
     let said = found.map(|(_, said)| said).unwrap_or_default();
-    ui.horizontal(|ui| {
-        if ui.add_enabled(clip.is_some(), egui::Button::new(text("Transcribe"))).clicked()
+    form::foot(ui, |ui| {
+        if ui.add_enabled(clip.is_some(), crate::widgets::primary_button(text("Transcribe"))).clicked()
             && let Some(clip) = clip
             && let Err(why) = app.begin_transcribe(clip)
         {
@@ -304,17 +302,17 @@ fn body(app: &mut SoundApp, ui: &mut egui::Ui) {
         if said.is_empty() {
             return;
         }
-        if ui.button(text("Copy the text")).clicked() {
-            ui.ctx().copy_text(said.iter().map(|(_, p)| p.text.as_str()).collect::<Vec<_>>().join("\n"));
-        }
         if app.services.pick_save.is_some()
             && ui.button(text("Export...")).on_hover_text(text("Subtitles (.srt), lyrics (.lrc) or text (.txt)")).clicked()
         {
             export(app, clip);
         }
+        if ui.button(text("Copy the text")).clicked() {
+            ui.ctx().copy_text(said.iter().map(|(_, p)| p.text.as_str()).collect::<Vec<_>>().join("\n"));
+        }
     });
     if let Some(said) = &app.transcriber.said {
-        ui.label(said);
+        form::note(ui, said);
     }
 }
 

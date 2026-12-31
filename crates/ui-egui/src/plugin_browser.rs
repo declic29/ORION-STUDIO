@@ -459,7 +459,7 @@ pub(crate) fn kept_note(kept: &crate::mix_window::Kept, plugin: &str, track: &st
             ),
         };
     }
-    let slot = slot_letter(slot);
+    let slot = slot_number(slot);
     match kept {
         Kept::Running => crate::localized_format!(
             "{plugin} is already in insert {slot} on {track}: its settings are kept",
@@ -625,14 +625,14 @@ fn destination(app: &SoundApp, instrument: bool) -> Option<String> {
     };
     let name = app.engine.session().track(track)?.name.clone();
     Some(match slot {
-        Some(s) => crate::localized_format!("{track}, slot {slot}", track = name, slot = slot_letter(s)),
+        Some(s) => crate::localized_format!("{track}, slot {slot}", track = name, slot = slot_number(s)),
         None => name,
     })
 }
 
-/// An insert slot's letter, as the mixer shows it.
-pub(crate) fn slot_letter(slot: usize) -> String {
-    u8::try_from(slot).ok().filter(|s| *s < 26).map_or_else(|| (slot + 1).to_string(), |s| char::from(b'A' + s).to_string())
+/// An insert slot's number, from the top.
+pub(crate) fn slot_number(slot: usize) -> String {
+    (slot + 1).to_string()
 }
 
 /// Insert the plugin (with a preset applied, when one is given) on the slot the browser was opened for, else on the
@@ -652,7 +652,7 @@ pub(crate) fn insert(app: &mut SoundApp, plugin: &Plugin, preset: Option<&str>) 
         let filled = app.engine.session().track(t).and_then(|tr| tr.mixer.inserts.get(slot)).is_some_and(Option::is_some);
         if filled {
             app.plugin_browser.note =
-                crate::localized_format!("{plugin} not inserted: insert {slot} is no longer empty", plugin = plugin.name, slot = slot_letter(slot));
+                crate::localized_format!("{plugin} not inserted: insert {slot} is no longer empty", plugin = plugin.name, slot = slot_number(slot));
             app.ui.status.clone_from(&app.plugin_browser.note);
             return false;
         }

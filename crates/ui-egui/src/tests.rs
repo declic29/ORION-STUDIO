@@ -67,9 +67,9 @@ fn video_only_consolidate_explains_the_zero_result_without_an_edit() {
 fn copy_to_send_says_how_many_tracks_it_left_out() {
     let mut app = SoundApp::new(orion_engine::demo::demo_engine(), None, Services::default());
     for (tracks, said) in [
-        (json!(["Snare", "Kick"]), "1 track skipped: it has no Send A"),
+        (json!(["Snare", "Kick"]), "1 track skipped: it has no Send 1"),
         (json!(["Snare"]), ""),
-        (json!(["Snare", "Kick", "Bass"]), "2 tracks skipped: they have no Send A"),
+        (json!(["Snare", "Kick", "Bass"]), "2 tracks skipped: they have no Send 1"),
         (json!(["Kick", "Bass"]), "none of the tracks has a send in slot A"),
     ] {
         let before = app.ui.announcements;
@@ -4342,7 +4342,7 @@ fn plugin_window_edits_link_to_the_group_without_echoing_back() {
     assert_eq!(gain(&app, kick), -2.0);
 }
 
-/// Kick and Snare with a Gain plugin in insert B, grouped to link its controls, on a test clock.
+/// Kick and Snare with a Gain plugin in insert 2, grouped to link its controls, on a test clock.
 fn linked_gain_pair() -> (SoundApp, TrackId, TrackId) {
     let mut app = SoundApp::new(orion_engine::demo::demo_engine(), None, Services::default());
     app.advance_test_clock(std::time::Duration::ZERO);
@@ -4752,7 +4752,7 @@ fn a_cancelled_synthetic_release_is_no_bypass_click() {
             app,
         );
     h.run_steps(4);
-    let a = h.get_by_label("Insert A for One").rect().center();
+    let a = h.get_by_label("Insert 1 for One").rect().center();
     let mods = egui::Modifiers { shift: true, ..egui::Modifiers::COMMAND };
     let button = |pressed| egui::Event::PointerButton { pos: a, button: egui::PointerButton::Primary, pressed, modifiers: mods };
     h.input_mut().events.extend([egui::Event::ModifiersChanged(mods), egui::Event::PointerMoved(a), button(true)]);

@@ -43,7 +43,7 @@ fn instrument_slot(h: &Harness<'_, SoundApp>, track: &str) -> Rect {
 }
 
 fn insert_slot(h: &Harness<'_, SoundApp>, track: &str) -> Rect {
-    h.get_by_label(&format!("Insert A for {track}")).rect()
+    h.get_by_label(&format!("Insert 1 for {track}")).rect()
 }
 
 /// The notice under a slot that says `why`: an alert. The Mix window's status line says it too.

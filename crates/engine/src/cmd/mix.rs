@@ -355,7 +355,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Copy to Send...",
             ["Edit", "Automation"],
             Some("Cmd+Alt+H"),
-            "{tracks?, send?: 0..9|a..j (absent: Send A)} — gives the level of that send the volume automation of its track, or a flat line at the volume without any, always for the whole track, also with a time selection; tracks without that send are left alone → {tracks, slot, skipped}",
+            "{tracks?, send?: 0..9|a..j (absent: Send 1)} — gives the level of that send the volume automation of its track, or a flat line at the volume without any, always for the whole track, also with a time selection; tracks without that send are left alone → {tracks, slot, skipped}",
             has_selection,
             copy_to_send
         ),
@@ -364,7 +364,7 @@ pub fn specs() -> Vec<CommandSpec> {
 
 /// A control a mix group can link: its id in a group's `attributes`, the section of the group
 /// dialog it is shown in, and its label there, which names the section and the control
-/// ("Main volume", "Send C level"). A per-slot control has its `slot`, and its label
+/// ("Main volume", "Send 3 level"). A per-slot control has its `slot`, and its label
 /// has a `{}` for the slot's letter.
 pub struct GroupAttribute {
     pub id: &'static str,
@@ -378,61 +378,61 @@ const fn attr(id: &'static str, section: &'static str, label: &'static str, slot
 }
 
 /// Every control a mix group can link, in dialog order. Insert and send controls are linked per
-/// slot: with `insert_c_controls`, a change in insert C moves insert C on the other members.
+/// slot: with `insert_c_controls`, a change in insert 3 moves insert 3 on the other members.
 pub const GROUP_ATTRIBUTES: &[GroupAttribute] = &[
     attr("volume", "Main", "Main volume", None),
     attr("mute", "Main", "Main mute", None),
     attr("pan", "Main", "Main pan", None),
-    attr("insert_a_controls", "Inserts A–J", "Insert {} controls", Some(0)),
-    attr("insert_a_bypass", "Inserts A–J", "Insert {} bypass", Some(0)),
-    attr("insert_b_controls", "Inserts A–J", "Insert {} controls", Some(1)),
-    attr("insert_b_bypass", "Inserts A–J", "Insert {} bypass", Some(1)),
-    attr("insert_c_controls", "Inserts A–J", "Insert {} controls", Some(2)),
-    attr("insert_c_bypass", "Inserts A–J", "Insert {} bypass", Some(2)),
-    attr("insert_d_controls", "Inserts A–J", "Insert {} controls", Some(3)),
-    attr("insert_d_bypass", "Inserts A–J", "Insert {} bypass", Some(3)),
-    attr("insert_e_controls", "Inserts A–J", "Insert {} controls", Some(4)),
-    attr("insert_e_bypass", "Inserts A–J", "Insert {} bypass", Some(4)),
-    attr("insert_f_controls", "Inserts A–J", "Insert {} controls", Some(5)),
-    attr("insert_f_bypass", "Inserts A–J", "Insert {} bypass", Some(5)),
-    attr("insert_g_controls", "Inserts A–J", "Insert {} controls", Some(6)),
-    attr("insert_g_bypass", "Inserts A–J", "Insert {} bypass", Some(6)),
-    attr("insert_h_controls", "Inserts A–J", "Insert {} controls", Some(7)),
-    attr("insert_h_bypass", "Inserts A–J", "Insert {} bypass", Some(7)),
-    attr("insert_i_controls", "Inserts A–J", "Insert {} controls", Some(8)),
-    attr("insert_i_bypass", "Inserts A–J", "Insert {} bypass", Some(8)),
-    attr("insert_j_controls", "Inserts A–J", "Insert {} controls", Some(9)),
-    attr("insert_j_bypass", "Inserts A–J", "Insert {} bypass", Some(9)),
-    attr("send_a_level", "Sends A–J", "Send {} level", Some(0)),
-    attr("send_a_mute", "Sends A–J", "Send {} mute", Some(0)),
-    attr("send_a_pan", "Sends A–J", "Send {} pan", Some(0)),
-    attr("send_b_level", "Sends A–J", "Send {} level", Some(1)),
-    attr("send_b_mute", "Sends A–J", "Send {} mute", Some(1)),
-    attr("send_b_pan", "Sends A–J", "Send {} pan", Some(1)),
-    attr("send_c_level", "Sends A–J", "Send {} level", Some(2)),
-    attr("send_c_mute", "Sends A–J", "Send {} mute", Some(2)),
-    attr("send_c_pan", "Sends A–J", "Send {} pan", Some(2)),
-    attr("send_d_level", "Sends A–J", "Send {} level", Some(3)),
-    attr("send_d_mute", "Sends A–J", "Send {} mute", Some(3)),
-    attr("send_d_pan", "Sends A–J", "Send {} pan", Some(3)),
-    attr("send_e_level", "Sends A–J", "Send {} level", Some(4)),
-    attr("send_e_mute", "Sends A–J", "Send {} mute", Some(4)),
-    attr("send_e_pan", "Sends A–J", "Send {} pan", Some(4)),
-    attr("send_f_level", "Sends A–J", "Send {} level", Some(5)),
-    attr("send_f_mute", "Sends A–J", "Send {} mute", Some(5)),
-    attr("send_f_pan", "Sends A–J", "Send {} pan", Some(5)),
-    attr("send_g_level", "Sends A–J", "Send {} level", Some(6)),
-    attr("send_g_mute", "Sends A–J", "Send {} mute", Some(6)),
-    attr("send_g_pan", "Sends A–J", "Send {} pan", Some(6)),
-    attr("send_h_level", "Sends A–J", "Send {} level", Some(7)),
-    attr("send_h_mute", "Sends A–J", "Send {} mute", Some(7)),
-    attr("send_h_pan", "Sends A–J", "Send {} pan", Some(7)),
-    attr("send_i_level", "Sends A–J", "Send {} level", Some(8)),
-    attr("send_i_mute", "Sends A–J", "Send {} mute", Some(8)),
-    attr("send_i_pan", "Sends A–J", "Send {} pan", Some(8)),
-    attr("send_j_level", "Sends A–J", "Send {} level", Some(9)),
-    attr("send_j_mute", "Sends A–J", "Send {} mute", Some(9)),
-    attr("send_j_pan", "Sends A–J", "Send {} pan", Some(9)),
+    attr("insert_a_controls", "Inserts 1–10", "Insert {} controls", Some(0)),
+    attr("insert_a_bypass", "Inserts 1–10", "Insert {} bypass", Some(0)),
+    attr("insert_b_controls", "Inserts 1–10", "Insert {} controls", Some(1)),
+    attr("insert_b_bypass", "Inserts 1–10", "Insert {} bypass", Some(1)),
+    attr("insert_c_controls", "Inserts 1–10", "Insert {} controls", Some(2)),
+    attr("insert_c_bypass", "Inserts 1–10", "Insert {} bypass", Some(2)),
+    attr("insert_d_controls", "Inserts 1–10", "Insert {} controls", Some(3)),
+    attr("insert_d_bypass", "Inserts 1–10", "Insert {} bypass", Some(3)),
+    attr("insert_e_controls", "Inserts 1–10", "Insert {} controls", Some(4)),
+    attr("insert_e_bypass", "Inserts 1–10", "Insert {} bypass", Some(4)),
+    attr("insert_f_controls", "Inserts 1–10", "Insert {} controls", Some(5)),
+    attr("insert_f_bypass", "Inserts 1–10", "Insert {} bypass", Some(5)),
+    attr("insert_g_controls", "Inserts 1–10", "Insert {} controls", Some(6)),
+    attr("insert_g_bypass", "Inserts 1–10", "Insert {} bypass", Some(6)),
+    attr("insert_h_controls", "Inserts 1–10", "Insert {} controls", Some(7)),
+    attr("insert_h_bypass", "Inserts 1–10", "Insert {} bypass", Some(7)),
+    attr("insert_i_controls", "Inserts 1–10", "Insert {} controls", Some(8)),
+    attr("insert_i_bypass", "Inserts 1–10", "Insert {} bypass", Some(8)),
+    attr("insert_j_controls", "Inserts 1–10", "Insert {} controls", Some(9)),
+    attr("insert_j_bypass", "Inserts 1–10", "Insert {} bypass", Some(9)),
+    attr("send_a_level", "Sends 1–10", "Send {} level", Some(0)),
+    attr("send_a_mute", "Sends 1–10", "Send {} mute", Some(0)),
+    attr("send_a_pan", "Sends 1–10", "Send {} pan", Some(0)),
+    attr("send_b_level", "Sends 1–10", "Send {} level", Some(1)),
+    attr("send_b_mute", "Sends 1–10", "Send {} mute", Some(1)),
+    attr("send_b_pan", "Sends 1–10", "Send {} pan", Some(1)),
+    attr("send_c_level", "Sends 1–10", "Send {} level", Some(2)),
+    attr("send_c_mute", "Sends 1–10", "Send {} mute", Some(2)),
+    attr("send_c_pan", "Sends 1–10", "Send {} pan", Some(2)),
+    attr("send_d_level", "Sends 1–10", "Send {} level", Some(3)),
+    attr("send_d_mute", "Sends 1–10", "Send {} mute", Some(3)),
+    attr("send_d_pan", "Sends 1–10", "Send {} pan", Some(3)),
+    attr("send_e_level", "Sends 1–10", "Send {} level", Some(4)),
+    attr("send_e_mute", "Sends 1–10", "Send {} mute", Some(4)),
+    attr("send_e_pan", "Sends 1–10", "Send {} pan", Some(4)),
+    attr("send_f_level", "Sends 1–10", "Send {} level", Some(5)),
+    attr("send_f_mute", "Sends 1–10", "Send {} mute", Some(5)),
+    attr("send_f_pan", "Sends 1–10", "Send {} pan", Some(5)),
+    attr("send_g_level", "Sends 1–10", "Send {} level", Some(6)),
+    attr("send_g_mute", "Sends 1–10", "Send {} mute", Some(6)),
+    attr("send_g_pan", "Sends 1–10", "Send {} pan", Some(6)),
+    attr("send_h_level", "Sends 1–10", "Send {} level", Some(7)),
+    attr("send_h_mute", "Sends 1–10", "Send {} mute", Some(7)),
+    attr("send_h_pan", "Sends 1–10", "Send {} pan", Some(7)),
+    attr("send_i_level", "Sends 1–10", "Send {} level", Some(8)),
+    attr("send_i_mute", "Sends 1–10", "Send {} mute", Some(8)),
+    attr("send_i_pan", "Sends 1–10", "Send {} pan", Some(8)),
+    attr("send_j_level", "Sends 1–10", "Send {} level", Some(9)),
+    attr("send_j_mute", "Sends 1–10", "Send {} mute", Some(9)),
+    attr("send_j_pan", "Sends 1–10", "Send {} pan", Some(9)),
     attr("record", "Mix", "Mix record enable", None),
     attr("input_monitor", "Mix", "Mix input monitoring", None),
     attr("solo", "Mix", "Mix solo", None),
@@ -3175,7 +3175,7 @@ fn clip_gain_to_vol(e: &mut Engine, p: &Value) -> Result<Value> {
 
 fn copy_to_send(e: &mut Engine, p: &Value) -> Result<Value> {
     let tracks = tracks_required(e, "automation.copy_to_send", p)?;
-    // No `send` means Send A (the menu item passes none); a given one must be valid.
+    // No `send` means Send 1 (the menu item passes none); a given one must be valid.
     let slot = match p.get("send") {
         None | Some(Value::Null) => 0,
         Some(_) => slot_of(p, "send", SEND_SLOTS).ok_or_else(|| {
@@ -3185,7 +3185,7 @@ fn copy_to_send(e: &mut Engine, p: &Value) -> Result<Value> {
     let has_send = |t: &TrackId| e.session().track(*t).is_some_and(|tr| tr.mixer.sends.get(usize::from(slot)).is_some_and(Option::is_some));
     let (tracks, skipped): (Vec<TrackId>, Vec<TrackId>) = tracks.into_iter().partition(has_send);
     if tracks.is_empty() {
-        return Err(bad("automation.copy_to_send", format!("none of the tracks has a send in slot {}", (b'A' + slot) as char)));
+        return Err(bad("automation.copy_to_send", format!("none of the tracks has a send in slot {}", slot + 1)));
     }
     let s = e.session_mut();
     for t in &tracks {

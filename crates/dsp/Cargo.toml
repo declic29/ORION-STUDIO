@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 craft-audio-dsp.workspace = true
+orion-space-verb.workspace = true
 serde.workspace = true
 log.workspace = true
 rustfft.workspace = true

@@ -40,7 +40,7 @@ pub(crate) fn announce_send_pre_fader_changes(app: &mut SoundApp, ctx: &egui::Co
         let Some(track) = session.track(id) else { continue };
         let Some(send) = track.mixer.sends.get(slot).and_then(Option::as_ref) else { continue };
         if send.pre_fader != before {
-            let label = crate::localized_format!("Send {} for {}", (b'A' + slot as u8) as char, track.name);
+            let label = crate::localized_format!("Send {} for {}", slot + 1, track.name);
             let state = if send.pre_fader { crate::localization::text("Pre-fader") } else { crate::localization::text("Post-fader") };
             announce(ctx, format!("{label}: {state}"), Politeness::Polite);
         }
@@ -73,12 +73,12 @@ pub(crate) fn send_slot(app: &mut SoundApp, ui: &mut Ui, track: &Track, slot: us
     // A used send's dot is also its drag handle (see `send_drag`).
     let route_sense = if snd.is_some() { Sense::click_and_drag() } else { Sense::click() };
     let route_resp = ui.interact(if snd.is_some() { route_r } else { r }, ui.scope_id().with(("snd-route", id.0, slot)), route_sense);
-    let (letter, which) = ((b'a' + slot as u8) as char, (b'A' + slot as u8) as char);
+    let which = slot + 1;
     route_resp.widget_info(|| {
         let name = if compact {
             crate::localized_format!("Send {} for {}", which, track.name)
         } else {
-            crate::localized_format!("{letter}, Send {which} for {track}", letter = letter, which = which, track = track.name)
+            crate::localized_format!("Send {which} for {track}", which = which, track = track.name)
         };
         egui::WidgetInfo::selected(egui::Role::Button, true, muted, name)
     });
@@ -212,7 +212,7 @@ fn send_window_contents(app: &mut SoundApp, ctx: &egui::Context) {
     };
     let t = Tokens::current();
     let mut open = true;
-    let shown = crate::window_style::window(crate::localized_format!("{name} · Send {letter}", name = name, letter = (b'A' + slot as u8) as char))
+    let shown = crate::window_style::window(format!("{name} · {}", crate::localization::text("Send")))
         .id(egui::Id::unique("send_window"))
         .open(&mut open)
         .auto_sized()
@@ -323,7 +323,7 @@ fn send_window_contents(app: &mut SoundApp, ctx: &egui::Context) {
                 }
                 let (fr, fresp) = ui.allocate_exact_size(vec2(56.0, 220.0), Sense::hover());
                 fresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, crate::localization::text("Send level")));
-                // Distinct from the strip's "Send A level for <track>" icon and from the slot's "Send level", so a
+                // Distinct from the strip's "Send 1 level for <track>" icon and from the slot's "Send level", so a
                 // label query while the window is open still picks one node.
                 if let Some(db) = fader(ui, fr, send.level_db, ui.scope_id().with("send_fader"), "Send level fader") {
                     move_send_fader(app, id, slot, db);
@@ -459,7 +459,7 @@ fn destination_channels(app: &SoundApp, target: &Route) -> usize {
 /// Secondary controls live behind the amount readout, separate from the bus selector like Logic.
 fn send_options_menu(app: &mut SoundApp, ui: &mut Ui, id: TrackId, slot: usize, send: &orion_model::SendSlot) {
     ui.set_min_width(230.0);
-    ui.strong(crate::localized_format!("Send {} · {}", (b'A' + slot as u8) as char, output_name(app, &send.target)));
+    ui.strong(crate::localized_format!("Send {} · {}", slot + 1, output_name(app, &send.target)));
     let before = send.level_db.max(-60.0);
     let mut db = f64::from(before);
     crate::widgets::FineSlider::new(&mut db, -60.0..=12.0).text(crate::localization::text("Level")).suffix(" dB").show(ui);
@@ -764,7 +764,7 @@ enum SendRow {
 /// "new mono bus" / "new stereo bus" (and "Remove send" for an existing send) fixed under it.
 /// `current` is the send's destination and its name, if the slot has a send.
 fn send_route_menu(app: &mut SoundApp, ui: &Ui, field: &egui::Response, id: TrackId, slot: usize, current: Option<(Route, String)>) {
-    let which = (b'A' + slot as u8) as char;
+    let which = slot + 1;
     let has_send = current.is_some();
     let header = |ui: &mut Ui| {
         ui.set_min_width(250.0);
@@ -951,8 +951,8 @@ mod tests {
         let (mut app, track) = app_with_send();
         app.run("mix.new_bus", json!({"name": "Delay"})).unwrap();
         let mut h = send_harness(app);
-        let pre = "Send A for Vox: Pre-fader";
-        let post = "Send A for Vox: Post-fader";
+        let pre = "Send 1 for Vox: Pre-fader";
+        let post = "Send 1 for Vox: Post-fader";
 
         for (params, expected_slot, status) in [
             (json!({"track": "Vox", "slot": "a", "bus": "Verb", "pre_fader": true}), 0, Some(pre)),
@@ -979,8 +979,8 @@ mod tests {
         let (mut app, track) = app_with_send();
         app.engine = orion_engine::Engine::new(app.engine.session().clone());
         let mut h = send_harness(app);
-        let pre = "Send A for Vox: Pre-fader";
-        let post = "Send A for Vox: Post-fader";
+        let pre = "Send 1 for Vox: Pre-fader";
+        let post = "Send 1 for Vox: Post-fader";
 
         h.state_mut().run("mix.send_level", json!({"track": track.0, "slot": 0, "pre_fader": true})).unwrap();
         assert_send_status(&mut h, Some(pre));
@@ -1023,8 +1023,8 @@ mod tests {
         app.run("mix.send", json!({"track": track.0, "slot": "c", "bus": "Verb"})).unwrap();
         let mut h = send_harness(app);
         assert_send_status(&mut h, None);
-        let pre = "Send A for Vox: Pre-fader";
-        let post = "Send A for Vox: Post-fader";
+        let pre = "Send 1 for Vox: Pre-fader";
+        let post = "Send 1 for Vox: Post-fader";
         let transfer = |slot: &str, to_slot: &str, copy: bool| json!({"track": track.0, "slot": slot, "to_slot": to_slot, "copy": copy});
 
         // The pre-fader B copied onto the post-fader A.
@@ -1063,8 +1063,8 @@ mod tests {
             tx.send(request).unwrap();
             reply
         };
-        let pre = "Send A for Vox: Pre-fader";
-        let post = "Send A for Vox: Post-fader";
+        let pre = "Send 1 for Vox: Pre-fader";
+        let post = "Send 1 for Vox: Post-fader";
         for (value, label) in [(true, pre), (false, post)] {
             let reply = request("a", value);
             h.step();
@@ -1121,7 +1121,7 @@ mod tests {
             for (id, node) in output.platform_output.accesskit_update.iter().flat_map(|update| &update.nodes) {
                 if node.role() == Role::Status
                     && node.live() == Some(Live::Polite)
-                    && let Some(label) = node.label().filter(|label| label.starts_with("Send A for Vox: "))
+                    && let Some(label) = node.label().filter(|label| label.starts_with("Send 1 for Vox: "))
                     && !self.statuses.iter().any(|(old_id, old_label)| old_id == id && old_label == label)
                 {
                     self.statuses.push((*id, label.to_owned()));
@@ -1210,12 +1210,12 @@ mod tests {
         app.run("mix.send_level", json!({"track": track.0, "slot": 0, "pre_fader": true})).unwrap();
         let (edit, mix) = draw(&mut app, true, 0.04);
         edit.assert_no_announcement(None);
-        let mix_status = mix.assert_announced("Send A for Vox: Pre-fader");
+        let mix_status = mix.assert_announced("Send 1 for Vox: Pre-fader");
 
         app.run("mix.send_level", json!({"track": track.0, "slot": 0, "pre_fader": false})).unwrap();
         let (edit, mix) = draw(&mut app, false, 0.05);
         mix.assert_no_announcement(Some(&mix_status));
-        let edit_status = edit.assert_announced("Send A for Vox: Post-fader");
+        let edit_status = edit.assert_announced("Send 1 for Vox: Post-fader");
         assert_ne!(edit_status.0, mix_status.0);
 
         let (edit, mix) = draw(&mut app, false, 0.06);
@@ -1252,8 +1252,8 @@ mod tests {
                 );
                 h.run_steps(4);
                 let t = Tokens::current();
-                let route_label = "a, Send A for Vox";
-                let level_label = if compact { "Send A level for Vox" } else { "Verb, Send A level for Vox" };
+                let route_label = "Send 1 for Vox";
+                let level_label = if compact { "Send 1 level for Vox" } else { "Verb, Send 1 level for Vox" };
                 let level = h.get_by_label(level_label).rect();
                 let route = (!compact).then(|| h.get_by_label(route_label).rect());
                 // The painted dot field extends into the gap between the two hit targets.
@@ -1365,7 +1365,7 @@ mod tests {
             (app, kick),
         );
         h.run();
-        h.get_by_label("a, Send A for Kick").click();
+        h.get_by_label("Send 1 for Kick").click();
         h.run();
         let field = |h: &Harness<'_, (SoundApp, TrackId)>| h.get_by_role(egui::accesskit::Role::TextInput).rect();
         let footer = |h: &Harness<'_, (SoundApp, TrackId)>| h.get_by_label("Remove send").rect();
@@ -1387,7 +1387,7 @@ mod tests {
         assert!((footer(&h).top() - full.top()).abs() < 1.0, "cleared, the footer is back under the full list: {:?} vs {full:?}", footer(&h));
     }
 
-    /// Kick's send A slot in a test harness, with buses "Aux" and "Other"; with `existing_send`, the
+    /// Kick's send 1 slot in a test harness, with buses "Aux" and "Other"; with `existing_send`, the
     /// slot already sends to "Other".
     fn kick_send_harness(existing_send: bool) -> (Harness<'static, (SoundApp, TrackId)>, TrackId) {
         let mut app = SoundApp::new(orion_engine::demo::demo_engine(), None, Services::default());
@@ -1451,7 +1451,7 @@ mod tests {
         }
         app.run("track.group", json!({"tracks": [kick.0, snare.0], "attributes": ["send_a_level"]})).unwrap();
         h.run();
-        h.get_by_label("Other, Send A level for Kick").click_modifiers(egui::Modifiers::ALT);
+        h.get_by_label("Other, Send 1 level for Kick").click_modifiers(egui::Modifiers::ALT);
         h.run();
         let app = &mut h.state_mut().0;
         let levels = |app: &SoundApp| [kick, snare].map(|t| app.engine.session().track(t).unwrap().mixer.sends[0].as_ref().unwrap().level_db);
@@ -1468,7 +1468,7 @@ mod tests {
         let _palette = crate::theme::lock_test_palette();
         let (mut h, kick) = kick_send_harness(false);
         h.run();
-        h.get_by_label("a, Send A for Kick").click();
+        h.get_by_label("Send 1 for Kick").click();
         h.run();
         h.get_by_label("Aux").click();
         h.run();
@@ -1484,7 +1484,7 @@ mod tests {
         let _palette = crate::theme::lock_test_palette();
         let (mut h, kick) = kick_send_harness(false);
         h.run();
-        h.get_by_label("a, Send A for Kick").click();
+        h.get_by_label("Send 1 for Kick").click();
         h.run();
         h.get_by_label("new stereo bus").click();
         h.run();
@@ -1500,7 +1500,7 @@ mod tests {
         for (label, format) in [("new mono bus", ChannelFormat::Mono), ("new stereo bus", ChannelFormat::Stereo)] {
             let (mut h, kick) = kick_send_harness(false);
             h.run();
-            h.get_by_label("a, Send A for Kick").click();
+            h.get_by_label("Send 1 for Kick").click();
             h.run();
             h.get_by_label(label).click();
             h.run();
@@ -1518,7 +1518,7 @@ mod tests {
         let _palette = crate::theme::lock_test_palette();
         let (mut h, kick) = kick_send_harness(true);
         h.run();
-        h.get_by_label("a, Send A for Kick").click();
+        h.get_by_label("Send 1 for Kick").click();
         h.run();
         // The output paths come first in the list, so the bus is found with the search, not by scrolling to it.
         h.event(egui::Event::Text("Aux".into()));
@@ -1553,7 +1553,7 @@ mod tests {
                     ready = true;
                     return;
                 }
-                let button = ui.button("Send A for Vox");
+                let button = ui.button("Send 1 for Vox");
                 let current =
                     app.engine.session().track(*vox).and_then(|t| t.mixer.sends[0].clone()).map(|s| (s.target.clone(), route_name(app, &s.target)));
                 send_route_menu(app, ui, &button, *vox, 0, current);
@@ -1562,7 +1562,7 @@ mod tests {
             (app, vox),
         );
         h.run();
-        h.get_by_label("Send A for Vox").click();
+        h.get_by_label("Send 1 for Vox").click();
         h.run();
         for listed in ["Output", "Out 1-2", "Cue"] {
             assert!(h.query_by_label(listed).is_some(), "{listed} is listed");
@@ -1600,7 +1600,7 @@ mod tests {
         assert!(h.query_by_label("Send pan (drag; double-click centres)").is_none(), "a mono send has no panner");
     }
 
-    /// Picks `item` from Kick's send A menu with the Sends Default to preference set to `default`,
+    /// Picks `item` from Kick's send 1 menu with the Sends Default to preference set to `default`,
     /// and returns the send's level.
     fn level_after_picking(existing_send: bool, default: SendsDefault, item: &str) -> Option<f32> {
         let (mut h, kick) = kick_send_harness(existing_send);
@@ -1609,7 +1609,7 @@ mod tests {
             h.state_mut().0.run("mix.send_level", json!({"track": kick.0, "slot": 0, "db": -9.0})).unwrap();
         }
         h.run();
-        h.get_by_label("a, Send A for Kick").click();
+        h.get_by_label("Send 1 for Kick").click();
         h.run();
         h.get_by_label(item).click();
         h.run();

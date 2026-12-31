@@ -17,7 +17,7 @@
 //! them, Enter inserts, F marks a favorite, and Escape returns to the search. Results go to a live region.
 
 use crate::SoundApp;
-use crate::plugin_browser::{Plugin, Target, mark, refresh, slot_letter, tint};
+use crate::plugin_browser::{Plugin, Target, mark, refresh, tint};
 use crate::plugin_manager::{category_label, chip, format_label};
 use crate::theme::{Tokens, bold, regular};
 use egui::{Color32, Key, Rect, Sense, Ui, pos2, vec2};
@@ -248,9 +248,9 @@ fn title_bar(app: &SoundApp, ui: &mut Ui, t: &Tokens, aim: Option<(TrackId, usiz
     let track_name = |id: TrackId| app.engine.session().track(id).map(|t| t.name.clone()).unwrap_or_default();
     ui.horizontal_centered(|ui| {
         match aim {
-            Some((track, slot)) => {
+            Some((track, _)) => {
                 ui.label(egui::RichText::new(track_name(track)).font(bold(13.0)).color(t.text));
-                let where_ = crate::localized_format!("· Insert {slot}", slot = slot_letter(slot));
+                let where_ = format!("· {}", crate::localization::text("Insert slot"));
                 ui.label(egui::RichText::new(where_).font(regular(13.0)).color(t.text_dim));
             }
             None => {
@@ -776,7 +776,7 @@ fn act(app: &mut SoundApp, ask: Ask) {
             // Filled meanwhile (the quick menu, an agent): `mix.insert` would replace it, so say so instead.
             let filled = app.engine.session().track(track).and_then(|t| t.mixer.inserts.get(slot)).is_some_and(Option::is_some);
             if filled {
-                let note = crate::localized_format!("Insert {slot} is no longer empty: pick another slot", slot = slot_letter(slot));
+                let note = crate::localized_format!("That insert is no longer empty: pick another slot");
                 app.ui.status.clone_from(&note);
                 app.plugin_slot.note = note;
                 return;
@@ -818,8 +818,7 @@ fn act(app: &mut SoundApp, ask: Ask) {
                     // Filled meanwhile: aimed at it, a pick would replace that insert. Open on the selected track instead.
                     app.plugin_browser.target = None;
                     app.plugin_browser.opened();
-                    app.plugin_browser.note =
-                        crate::localized_format!("Insert {slot} is no longer empty: a pick goes on the selected track", slot = slot_letter(slot));
+                    app.plugin_browser.note = crate::localized_format!("That insert is no longer empty: a pick goes on the selected track");
                 } else {
                     app.plugin_browser.open_for_empty(Target::Insert(track, slot));
                 }
@@ -859,7 +858,7 @@ fn remember(app: &mut SoundApp, setting: &str, value: &str) {
 
 #[cfg(test)]
 mod tests {
-    /// The Full browser waits on empty insert A while the Slot panel fills B: the Browser still refuses to replace
+    /// The Full browser waits on empty insert 1 while the Slot panel fills B: the Browser still refuses to replace
     /// what fills A meanwhile.
     #[test]
     fn a_slot_panel_insert_leaves_the_browsers_empty_slot_guard() {

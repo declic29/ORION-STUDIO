@@ -16,10 +16,15 @@ pub mod pitch;
 pub mod relay;
 pub mod reverb;
 pub mod sampler;
+pub mod space_verb;
 pub mod strip;
 pub mod synth;
 pub mod utility;
 pub mod valvra;
+
+/// The built-in plugins of other authors that take long to make, so that is not done on the audio thread, and whose
+/// windows find them by their place.
+pub const GUESTS: &[&str] = &[space_verb::ID];
 
 use crate::view::PluginView;
 use crate::{Plugin, PluginInfo};
@@ -36,6 +41,7 @@ pub(crate) static REGISTRY: &[&PluginInfo] = &[
     &strip::STRIP_INFO,
     &reverb::ROOM_INFO,
     &reverb::PLATE_INFO,
+    &space_verb::INFO,
     &convolution::INFO,
     &modulation::DELAY_INFO,
     &auto_pan::AUTOPAN_INFO,
@@ -79,6 +85,7 @@ pub(crate) fn instantiate(id: &str) -> Option<Box<dyn Plugin>> {
         "channel_strip" => Box::new(strip::ChannelStrip::new()),
         "room_reverb" => Box::new(reverb::Reverb::room()),
         "plate_reverb" => Box::new(reverb::Reverb::plate()),
+        space_verb::ID => Box::new(space_verb::SpaceVerb::new()),
         "ir_reverb" => Box::new(convolution::ConvolutionReverb::new()),
         "mod_delay" => Box::new(modulation::ModDelay::new()),
         "auto_pan" => Box::new(auto_pan::AutoPan::new()),
@@ -121,6 +128,7 @@ pub(crate) fn view(id: &str) -> Option<PluginView> {
         "daft_mug" => PluginView::DaftMug,
         "valvra" => PluginView::Valvra,
         guitar::ID => PluginView::Guitar,
+        space_verb::ID => PluginView::SpaceVerb,
         _ => return None,
     })
 }

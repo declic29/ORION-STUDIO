@@ -930,8 +930,8 @@ impl MixEngine {
                     _ => {}
                 }
                 if let (Some(slot), Some(i)) = (slot.as_mut(), ins) {
-                    // RELAY's window finds its levels by where it is, also once it was moved.
-                    if i.plugin == orion_dsp::plugins::relay::ID {
+                    // The window of RELAY, or of a guest, finds its levels by where it is, also once it was moved.
+                    if i.plugin == orion_dsp::plugins::relay::ID || orion_dsp::plugins::GUESTS.contains(&i.plugin.as_str()) {
                         slot.plugin.set_place(t.id.0, idx);
                     }
                     sync_impulse(slot, i, s, cx.external);

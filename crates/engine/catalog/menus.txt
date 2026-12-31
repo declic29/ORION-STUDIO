@@ -259,16 +259,16 @@ Track > Extract MIDI to New Track
 Track > ARA Plugins > ARA Plug-ins...
 Track > Save Track Preset...
 Track > Bypass Inserts > All
-Track > Bypass Inserts > Inserts A-E
-Track > Bypass Inserts > Inserts F-J
+Track > Bypass Inserts > Inserts 1-5
+Track > Bypass Inserts > Inserts 6-10
 Track > Bypass Inserts > EQ
 Track > Bypass Inserts > Dynamics
 Track > Bypass Inserts > Reverb
 Track > Bypass Inserts > Delay
 Track > Bypass Inserts > Modulation
 Track > Mute Sends > All
-Track > Mute Sends > Sends A-E
-Track > Mute Sends > Sends F-J
+Track > Mute Sends > Sends 1-5
+Track > Mute Sends > Sends 6-10
 Track > Write MIDI Real-Time Properties
 Track > Set Record Tracks to Input Only
 Track > Set Record Tracks to Auto Input

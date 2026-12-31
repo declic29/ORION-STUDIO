@@ -778,10 +778,35 @@ pub(crate) fn play_button(app: &mut SoundApp, ui: &mut Ui, size: egui::Vec2) {
     });
 }
 
-fn transport(app: &mut SoundApp, ui: &mut Ui) {
+/// Stop, lit in the accent colour while nothing plays.
+pub(crate) fn stop_button(app: &mut SoundApp, ui: &mut Ui, size: egui::Vec2) {
     let t = Tokens::current();
-    let playing = app.is_playing();
+    let (r, resp) = ui.allocate_exact_size(size, Sense::click());
+    key(ui.painter(), r, &resp, key_fill(&resp));
+    icons::draw(ui.painter(), r.shrink(5.0), "stop", if app.is_playing() { t.text } else { t.accent });
+    if resp.on_hover_text(&*tip("Stop (Space)", "transport.stop", ui.ctx().os().is_mac())).clicked() {
+        let _ = app.run("transport.stop", json!({}));
+    }
+}
+
+/// Record, in red. Why it did nothing shows under `below`, so that it covers none of the buttons.
+pub(crate) fn record_button(app: &mut SoundApp, ui: &mut Ui, size: egui::Vec2, below: f32) {
+    let (r, resp) = ui.allocate_exact_size(size, Sense::click());
     let recording = app.engine.transport.recording;
+    key(ui.painter(), r, &resp, if recording { Color32::from_rgb(110, 30, 30) } else { key_fill(&resp) });
+    icons::draw(ui.painter(), r.shrink(5.0), "record", Tokens::current().rec);
+    // macOS gives Cmd+Space to Spotlight unless the user frees it, so name F12 first.
+    let resp = resp.on_hover_text(&*tip_with("Record (F12 or Cmd+Space)", "transport.record", Some("F12"), ui.ctx().os().is_mac()));
+    if let Some(why) = app.record_hint() {
+        let below = Rect::from_min_max(r.min, pos2(r.max.x, below));
+        egui::Tooltip::always_open(ui.ctx().clone(), resp.layer_id, resp.id, below).show(|ui| ui.label(why));
+    }
+    if resp.clicked() {
+        let _ = app.run("transport.record", json!({}));
+    }
+}
+
+fn transport(app: &mut SoundApp, ui: &mut Ui) {
     let looped = app.engine.session().edit.loop_playback;
     let mac = ui.ctx().os().is_mac();
     // 4 buttons of 38 + 3 gaps of 3 + the group's 2 x 5 padding (ponytail: hand-counted, as in `tools`).
@@ -793,26 +818,9 @@ fn transport(app: &mut SoundApp, ui: &mut Ui) {
                 if icon_button(ui, vec2(38.0, 28.0), "loop", looped, &tip("Loop Playback (Cmd+Shift+L)", "options.loop_playback", mac)).clicked() {
                     let _ = app.run("options.loop_playback", json!({}));
                 }
-                let (r, resp) = ui.allocate_exact_size(vec2(38.0, 28.0), Sense::click());
-                key(ui.painter(), r, &resp, key_fill(&resp));
-                icons::draw(ui.painter(), r.shrink(5.0), "stop", if playing { t.text } else { t.accent });
-                if resp.on_hover_text(&*tip("Stop (Space)", "transport.stop", mac)).clicked() {
-                    let _ = app.run("transport.stop", json!({}));
-                }
+                stop_button(app, ui, vec2(38.0, 28.0));
                 play_button(app, ui, vec2(38.0, 28.0));
-                let (r, resp) = ui.allocate_exact_size(vec2(38.0, 28.0), Sense::click());
-                key(ui.painter(), r, &resp, if recording { Color32::from_rgb(110, 30, 30) } else { key_fill(&resp) });
-                icons::draw(ui.painter(), r.shrink(5.0), "record", t.rec);
-                // macOS gives Cmd+Space to Spotlight unless the user frees it, so name F12 first.
-                let resp = resp.on_hover_text(&*tip_with("Record (F12 or Cmd+Space)", "transport.record", Some("F12"), mac));
-                if let Some(why) = app.record_hint() {
-                    // Below the whole group, so the hint covers none of its buttons.
-                    let below = Rect::from_min_max(r.min, pos2(r.max.x, g.max.y));
-                    egui::Tooltip::always_open(ui.ctx().clone(), resp.layer_id, resp.id, below).show(|ui| ui.label(why));
-                }
-                if resp.clicked() {
-                    let _ = app.run("transport.record", json!({}));
-                }
+                record_button(app, ui, vec2(38.0, 28.0), g.max.y);
             });
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 3.0;

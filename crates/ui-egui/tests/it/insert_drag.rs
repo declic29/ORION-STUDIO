@@ -153,7 +153,7 @@ fn the_insert_menu_moves_and_copies_without_a_drag() {
     let mut h = mix();
     let a = insert(&h, "Vox", 0);
     for (item, slot) in [("Copy to", 'C'), ("Move to", 'B')] {
-        h.get_by_label("Insert A for Vox").click_secondary();
+        h.get_by_label("Insert 1 for Vox").click_secondary();
         h.run_steps(3);
         let menu = h.get_by_label(item).rect();
         h.get_by_label(item).hover();
@@ -423,16 +423,16 @@ fn a_menu_move_refused_onto_a_hidden_slot_says_why() {
     let mut h = mix();
     put_synth(&mut h, "Gtr", 0);
     h.run_steps(3);
-    assert!(h.query_by_label("Insert F for Vox").is_none(), "F to J are hidden");
+    assert!(h.query_by_label("Insert 6 for Vox").is_none(), "F to J are hidden");
     let source = slot(&h, 'A', "Gtr");
-    h.get_by_label("Insert A for Gtr").click_secondary();
+    h.get_by_label("Insert 1 for Gtr").click_secondary();
     h.run_steps(3);
     let menu = h.get_by_label("Move to").rect();
     h.get_by_label("Move to").hover();
     h.run_steps(3);
     h.query_all_by_label("Vox").find(|n| n.rect().left() >= menu.right() - 1.0).expect("Vox in the menu").hover();
     h.run_steps(3);
-    h.query_all_by_label_contains("Insert F").find(|n| n.accesskit_node().label().is_some_and(|l| !l.contains(" for "))).unwrap().click();
+    h.query_all_by_label_contains("Insert 6").find(|n| n.accesskit_node().label().is_some_and(|l| !l.contains(" for "))).unwrap().click();
     h.run_steps(3);
     assert_eq!(insert(&h, "Vox", 5), None, "nothing moves");
     let notice = notice_saying(&h, "instrument slot").expect("a notice says why");
@@ -462,7 +462,7 @@ fn a_destination_reached_by_keyboard_scrolls_into_view() {
     let mut h = mix();
     h.state_mut().run("track.new", json!({"count": 60, "name": "Pad", "format": "mono"})).unwrap();
     h.run_steps(3);
-    h.get_by_label("Insert A for Vox").click_secondary();
+    h.get_by_label("Insert 1 for Vox").click_secondary();
     h.run_steps(3);
     let menu = h.get_by_label("Move to").rect();
     h.get_by_label("Move to").hover();

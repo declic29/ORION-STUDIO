@@ -23,6 +23,8 @@ pub enum PluginView {
     Valvra,
     /// The guitar rig's own window: its chain of pedals and amplifiers.
     Guitar,
+    /// Space Verb's own window: the picture of its decay and the settings of its space.
+    SpaceVerb,
 }
 
 /// An equalizer's response and its bands.

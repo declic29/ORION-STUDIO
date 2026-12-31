@@ -112,7 +112,7 @@ fn set(app: &mut SoundApp, track: TrackId, pitch: u8, mut p: serde_json::Value) 
 }
 
 /// The names at the left: a press plays the drum, a double click renames it, and M and S mute and solo it.
-pub(super) fn names(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, rows: &Rows, track: TrackId) {
+pub(super) fn names(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, rows: &Rows, (track, lit): (TrackId, &std::collections::BTreeMap<u8, Color32>)) {
     let t = Tokens::current();
     let clip = g.keys.intersect(ui.clip_rect());
     ui.painter().rect_filled(g.keys, 0.0, t.panel_bg2);
@@ -159,6 +159,9 @@ pub(super) fn names(app: &mut SoundApp, ui: &mut Ui, g: &Roll<'_>, rows: &Rows, 
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
         let silent = d.mute || (soloed && !d.solo);
         let held = resp.is_pointer_button_down_on();
+        if let Some(ink) = lit.get(&d.pitch) {
+            row.painter().rect_filled(left, 3.0, ink.gamma_multiply(0.7));
+        }
         if held || resp.hovered() {
             row.painter().rect_filled(left, 3.0, t.accent.gamma_multiply(if held { 0.5 } else { 0.2 }));
         }

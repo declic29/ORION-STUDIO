@@ -116,7 +116,7 @@ fn the_send_menu_moves_and_copies_without_a_drag() {
     let mut h = mix();
     let a = send(&h, "Vox", 0);
     for (item, slot) in [("Copy to", 'C'), ("Move to", 'B')] {
-        h.get_by_label("Verb, Send A level for Vox").click_secondary();
+        h.get_by_label("Verb, Send 1 level for Vox").click_secondary();
         h.run_steps(3);
         let menu = h.get_by_label(item).rect();
         h.get_by_label(item).hover();
@@ -139,7 +139,7 @@ fn the_send_menu_offers_no_master() {
     h.state_mut().run("track.new", json!({"name": "Main", "kind": "master"})).unwrap();
     h.run_steps(3);
     for item in ["Copy to", "Move to"] {
-        h.get_by_label("Verb, Send A level for Vox").click_secondary();
+        h.get_by_label("Verb, Send 1 level for Vox").click_secondary();
         h.run_steps(3);
         let menu = h.get_by_label(item).rect();
         h.get_by_label(item).hover();
@@ -183,16 +183,16 @@ fn a_change_under_a_send_drag_moves_nothing() {
 #[test]
 fn a_menu_move_refused_onto_a_hidden_send_says_why() {
     let mut h = mix();
-    assert!(h.query_by_label_contains("Send F for Verb").is_none(), "F to J are hidden");
+    assert!(h.query_by_label_contains("Send 6 for Verb").is_none(), "F to J are hidden");
     let source = slot(&h, 'A', "Vox");
-    h.get_by_label("Verb, Send A level for Vox").click_secondary();
+    h.get_by_label("Verb, Send 1 level for Vox").click_secondary();
     h.run_steps(3);
     let menu = h.get_by_label("Move to").rect();
     h.get_by_label("Move to").hover();
     h.run_steps(3);
     h.query_all_by_label("Verb").find(|n| n.rect().left() >= menu.right() - 1.0).expect("Verb in the menu").hover();
     h.run_steps(3);
-    h.query_all_by_label("Send F").find(|n| n.rect().left() >= menu.right() - 1.0).expect("the slot in the menu").click();
+    h.query_all_by_label("Send 6").find(|n| n.rect().left() >= menu.right() - 1.0).expect("the slot in the menu").click();
     h.run_steps(3);
     assert_eq!(send(&h, "Verb", 5), None, "nothing moves");
     let notice = notice_saying(&h, "back into itself").expect("a notice says why");

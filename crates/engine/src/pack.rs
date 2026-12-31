@@ -1,7 +1,7 @@
 //! The plug-ins offered in place of the built-in effects: free ones by other authors, each a file of its own that the
 //! CLAP and VST3 hosts load, from the folder [`FOLDER`] beside the app or the system's plug-in folders. They keep their
-//! own licences and are no part of the app: nothing of them is compiled into it. Two are the exception, built in: Daft Mug, whose
-//! author made it for this app too, and the guitar rig.
+//! own licences and are no part of the app: nothing of them is compiled into it. Three are the exception, built in: Daft Mug, whose
+//! author made it for this app too, the guitar rig and Space Verb.
 //!
 //! The built-in effects they replace are still there for the sessions that use them, and for what uses them inside the
 //! app (clip effects, the fader's console color): they are only no longer offered ([`built_ins`]).
@@ -74,6 +74,12 @@ pub const MENUS: &[(&str, &[PackPlugin])] = &[
         &[
             effect("Stereo Delay", "clap:com.hamelatoire.delay", "https://github.com/hamelatoire-plugins/open-delay"),
             effect("Reverberation", "clap:com.hamelatoire.reverb", "https://github.com/hamelatoire-plugins/open-reverb"),
+            PackPlugin {
+                name: orion_dsp::plugins::space_verb::INFO.name,
+                kind: Kind::Effect,
+                found: Found::BuiltIn(orion_dsp::plugins::space_verb::ID),
+                home: "https://github.com/MistaMin/Sp9ceVerb",
+            },
         ],
     ),
     (
@@ -120,7 +126,7 @@ pub const MENUS: &[(&str, &[PackPlugin])] = &[
 ];
 
 /// The built-in plug-ins from before the pack, which are no longer offered beside it: those left are RELAY, the preamp, the
-/// guitar rig and Daft Mug. The app still uses some of them itself: a sampler plays what is dropped on an instrument track,
+/// guitar rig, Space Verb and Daft Mug. The app still uses some of them itself: a sampler plays what is dropped on an instrument track,
 /// and a synth what is in a MIDI file that is imported.
 const REPLACED: &[&str] = &[
     "eq_1band",
@@ -240,7 +246,7 @@ mod tests {
             assert!(orion_dsp::plugin_info(id).is_some(), "{id}");
         }
         let left: Vec<&str> = orion_dsp::plugins().iter().map(|p| p.id).filter(|id| !REPLACED.contains(id)).collect();
-        assert_eq!(left, ["valvra", "guitar_rig", "relay", "daft_mug"]);
+        assert_eq!(left, ["space_verb", "valvra", "guitar_rig", "relay", "daft_mug"]);
         let all: Vec<&PackPlugin> = MENUS.iter().flat_map(|(_, l)| *l).collect();
         assert_eq!(all.len(), 19);
         let sampler = all.iter().find(|p| p.kind == Kind::Instrument).unwrap();

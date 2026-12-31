@@ -289,12 +289,14 @@ fn fixed_buffer(running: Option<u32>) -> String {
 /// The Playback Engine's row for the search. `draft`: the window holds edits not applied yet.
 pub(crate) fn buffer_row(app: &mut SoundApp, ui: &mut egui::Ui, draft: bool) {
     if let Some((size, done)) = app.buffer_search() {
-        ui.horizontal(|ui| {
-            ui.add(egui::ProgressBar::new(done).desired_width(120.0));
-            ui.label(crate::localized_format!("Trying {size} samples, without sound...", size = size));
-            if ui.button(text("Cancel")).clicked() {
-                app.cancel_buffer_search();
-            }
+        let words = crate::localized_format!("Trying {size} samples, without sound...", size = size);
+        crate::form::notice(ui, crate::theme::Tokens::current().accent, words, |ui| {
+            ui.horizontal(|ui| {
+                ui.add(egui::ProgressBar::new(done).desired_width(220.0));
+                if ui.button(text("Cancel")).clicked() {
+                    app.cancel_buffer_search();
+                }
+            });
         });
         return;
     }
@@ -315,12 +317,12 @@ pub(crate) fn asio_note(app: &mut SoundApp, ui: &mut egui::Ui) {
     if drivers.is_empty() {
         return;
     }
-    ui.add_space(4.0);
     let warn = ui.visuals().warn_fg_color;
-    ui.label(
-        egui::RichText::new(text("The audio interface is open with Windows' own driver. Its ASIO driver is installed and has a shorter latency."))
-            .color(warn),
-    );
+    let words = text("The audio interface is open with Windows' own driver. Its ASIO driver is installed and has a shorter latency.");
+    crate::form::notice(ui, warn, words, |ui| asio_choices(app, ui, &drivers));
+}
+
+fn asio_choices(app: &mut SoundApp, ui: &mut egui::Ui, drivers: &[String]) {
     if app.audio_advice.no_asio {
         ui.label(crate::localized_format!(
             "Installed: {names}. This build of Orion-Studio has no ASIO: build it with --features asio.",
@@ -329,7 +331,7 @@ pub(crate) fn asio_note(app: &mut SoundApp, ui: &mut egui::Ui) {
     }
     ui.horizontal_wrapped(|ui| {
         if !app.audio_advice.no_asio {
-            for d in &drivers {
+            for d in drivers {
                 if ui.button(crate::localized_format!("Use “{name}”", name = d)).clicked() {
                     app.turn_to_asio(d);
                 }

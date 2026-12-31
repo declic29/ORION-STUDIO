@@ -186,7 +186,7 @@ impl SoundApp {
     /// the line is cleared if it still shows how an earlier copy went; any other message stays.
     fn announce_copy_to_send(&mut self, result: &Value) {
         let n = result["skipped"].as_array().map_or(0, Vec::len);
-        let which = char::from(b'A' + result["slot"].as_u64().unwrap_or(0) as u8);
+        let which = result["slot"].as_u64().unwrap_or(0) + 1;
         let earlier = self.copy_to_send_status.take();
         match n {
             0 => {

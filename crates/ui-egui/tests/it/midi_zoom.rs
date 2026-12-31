@@ -121,3 +121,48 @@ fn the_cross_closes_the_editor() {
         assert!(!h.state().ui.show_midi_editor, "clip selected: {selected}");
     }
 }
+
+/// Everything painted, with what clips it.
+fn painted(h: &Harness<'_, SoundApp>) -> Vec<(Rect, Rect, egui::Color32)> {
+    let shapes = h.output().shapes.iter();
+    shapes.filter_map(|s| if let egui::Shape::Rect(r) = &s.shape { Some((s.clip_rect, r.rect, r.fill)) } else { None }).collect()
+}
+
+#[test]
+fn no_note_goes_over_the_keys() {
+    let (mut h, clip) = harness();
+    h.state_mut().run("midi.note_add", json!({"clip": clip, "pitch": 62, "start_ticks": 0, "length_ticks": 3000})).unwrap();
+    h.state_mut().run("ui.midi_zoom", json!({"time": 8.0, "left": 100.0})).unwrap();
+    h.run_steps(4);
+    let r = roll(&h);
+    let cut = |(clip, note, _): &(Rect, Rect, egui::Color32)| {
+        note.min.x < r.min.x && note.max.x > r.min.x && note.height() < 12.0 && clip.min.x < r.min.x - 1.0
+    };
+    let over: Vec<_> = painted(&h).into_iter().filter(|p| cut(p) && r.y_range().contains(p.1.center().y)).collect();
+    assert!(over.is_empty(), "{over:?} over the keys, left of {}", r.min.x);
+}
+
+#[test]
+fn the_velocities_are_as_high_as_their_edge_is_dragged() {
+    let (mut h, _) = harness();
+    let before = roll(&h);
+    let edge = egui::pos2(before.center().x, before.max.y + 2.0);
+    h.drag_at(edge);
+    h.run_steps(2);
+    for step in 1..=10 {
+        h.hover_at(edge - vec2(0.0, 8.0 * step as f32));
+        h.run_steps(1);
+    }
+    h.drop_at(edge - vec2(0.0, 80.0));
+    h.run_steps(3);
+    let after = roll(&h);
+    assert!((before.max.y - after.max.y - 80.0).abs() < 3.0, "the notes end {} higher", before.max.y - after.max.y);
+    assert!(h.state().ui.midi_velocity_height > 120.0);
+    let edge = egui::pos2(after.center().x, after.max.y + 2.0);
+    for _ in 0..2 {
+        h.drag_at(edge);
+        h.drop_at(edge);
+    }
+    h.run_steps(4);
+    assert_eq!(roll(&h), before, "a double-click takes it back");
+}

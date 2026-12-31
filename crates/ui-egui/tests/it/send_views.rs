@@ -47,10 +47,10 @@ fn open_view_menu(h: &mut Harness<SoundApp>, track: &str) {
     assert!(h.query_by_role_and_label(Role::Button, "volume").is_some(), "the view menu of {track} is open");
 }
 
-/// The lanes the view menu of `track` lists for send B, and whether each is the one shown.
+/// The lanes the view menu of `track` lists for send 2, and whether each is the one shown.
 fn lanes(h: &mut Harness<SoundApp>, track: &str) -> Vec<(&'static str, bool)> {
     open_view_menu(h, track);
-    h.get_by_label_contains("Send B").click();
+    h.get_by_label_contains("Send 2").click();
     h.run_steps(3);
     let column = h.get_by_role_and_label(Role::Button, "Level").rect().min.x;
     let named = |n: &egui_kittest::Node<'_>, name: &str| n.accesskit_node().label().as_deref() == Some(name) && n.rect().min.x == column;

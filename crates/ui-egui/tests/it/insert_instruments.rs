@@ -26,7 +26,7 @@ fn harness(kind: &str) -> Harness<'static, SoundApp> {
 
 /// The slot's quick menu: a right-click away (a click on an empty slot opens the plugin browser).
 fn open_insert_menu(h: &mut Harness<SoundApp>) {
-    h.get_by_label("Insert A for Keys").click_secondary();
+    h.get_by_label("Insert 1 for Keys").click_secondary();
     h.run_steps(3);
 }
 
@@ -104,7 +104,7 @@ fn the_menu_tells_instrument_picks_from_effects() {
     use egui::accesskit::Role;
     use egui_kittest::kittest::NodeT;
     let descriptions = |h: &Harness<SoundApp>| {
-        let slot = h.get_by_label("Insert A for Keys").accesskit_node().description().unwrap_or_default().to_string();
+        let slot = h.get_by_label("Insert 1 for Keys").accesskit_node().description().unwrap_or_default().to_string();
         let search = h.query_all_by_role(Role::TextInput).filter_map(|n| n.accesskit_node().description()).collect::<Vec<_>>();
         (slot, search)
     };

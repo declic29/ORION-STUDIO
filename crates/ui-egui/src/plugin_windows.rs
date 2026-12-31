@@ -315,7 +315,7 @@ impl SoundApp {
         self.plugin_window_role(at)
     }
 
-    /// "Vox · Insert A": the track and slot a window shows, as its title starts.
+    /// "Vox · Insert slot": the track and slot a window shows, as its title starts.
     pub(crate) fn slot_place(&self, at: Slot) -> String {
         let track = self.engine.session().track(at.0).map(|t| t.name.clone()).unwrap_or_default();
         let slot = if at.1 == orion_mix::INSTRUMENT_SLOT {
@@ -323,7 +323,7 @@ impl SoundApp {
         } else if at.1 == orion_model::PREAMP_SLOT {
             crate::localization::text("Preamp").to_string()
         } else {
-            crate::localized_format!("Insert {letter}", letter = char::from(b'A'.saturating_add(at.1 as u8)))
+            crate::localization::text("Insert slot").to_string()
         };
         format!("{track} · {slot}")
     }

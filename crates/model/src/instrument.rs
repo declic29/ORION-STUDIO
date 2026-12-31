@@ -25,10 +25,14 @@ pub fn parse_auto_param(s: &str) -> Option<AutoParam> {
     AutoParam::parse(orig)
 }
 
-/// [`AutoParam::label`], with the instrument's lanes named as such.
+/// [`AutoParam::label`], with the instrument's lanes named as such and the slots by their number.
 pub fn auto_param_label(p: &AutoParam) -> String {
     match p {
         AutoParam::Plugin { slot: INSTRUMENT_AUTO_SLOT, param } => format!("instrument {param}"),
+        AutoParam::Plugin { slot, param } => format!("insert {} {param}", u32::from(*slot) + 1),
+        AutoParam::SendLevel(slot) => format!("send {} level", u32::from(*slot) + 1),
+        AutoParam::SendPan(slot) => format!("send {} pan", u32::from(*slot) + 1),
+        AutoParam::SendMute(slot) => format!("send {} mute", u32::from(*slot) + 1),
         p => p.label(),
     }
 }
@@ -61,6 +65,6 @@ mod tests {
         assert_eq!(parse_auto_param("plugin:a:threshold"), Some(AutoParam::Plugin { slot: 0, param: "threshold".into() }));
         assert_eq!(parse_auto_param("send_b_level"), Some(AutoParam::SendLevel(1)));
         assert_eq!(parse_auto_param("nope"), None);
-        assert_eq!(auto_param_label(&AutoParam::Plugin { slot: 0, param: "x".into() }), "insert A x");
+        assert_eq!(auto_param_label(&AutoParam::Plugin { slot: 0, param: "x".into() }), "insert 1 x");
     }
 }

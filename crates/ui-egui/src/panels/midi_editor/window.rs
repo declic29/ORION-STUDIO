@@ -149,6 +149,32 @@ pub(crate) fn show_separate(app: &mut SoundApp, ctx: &egui::Context) {
     });
 }
 
+/// The width the settings were dragged to, which leaves the notes at least half of the `room`.
+fn settings_width(app: &SoundApp, room: f32) -> f32 {
+    let asked = if app.ui.midi_settings_width > 0.0 { app.ui.midi_settings_width } else { SIDE_W };
+    asked.min(room * 0.5).max(SIDE_W)
+}
+
+/// The edge between the settings and the notes: dragged to the right it makes the settings wider, and a double-click
+/// gives them back the width they come with.
+fn settings_edge(app: &mut SoundApp, ui: &Ui, side: egui::Rect) {
+    let edge = egui::Rect::from_min_max(side.right_top() - egui::vec2(4.0, 0.0), side.right_bottom() + egui::vec2(2.0, 0.0));
+    let resp = ui.interact(edge, ui.scope_id().with("midi_settings_edge"), egui::Sense::CLICK | egui::Sense::DRAG);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+    let resp = if resp.dragged() { resp } else { resp.on_hover_text(text("Drag: make the settings wider. Double-click: as they were")) };
+    if resp.hovered() || resp.dragged() {
+        ui.painter().vline(side.right() - 1.0, side.y_range(), egui::Stroke::new(2.0, Tokens::current().accent));
+    }
+    if resp.double_clicked() {
+        app.ui.midi_settings_width = 0.0;
+    } else if resp.dragged()
+        && let Some(at) = resp.interact_pointer_pos()
+    {
+        app.ui.midi_settings_width = (at.x - side.left()).max(SIDE_W).round();
+        ui.ctx().request_repaint();
+    }
+}
+
 fn contents(app: &mut SoundApp, ui: &mut Ui) {
     let t = Tokens::current();
     let cid = target_clip(app);
@@ -158,9 +184,11 @@ fn contents(app: &mut SoundApp, ui: &mut Ui) {
     });
     let side = egui::Frame::NONE.fill(t.panel_bg2).inner_margin(egui::Margin::same(8));
     if let Some(cid) = cid {
-        egui::Panel::left("midi_window_settings").exact_size(SIDE_W).resizable(false).frame(side).show(ui, |ui| {
+        let width = settings_width(app, ui.available_width());
+        let shown = egui::Panel::left("midi_window_settings").exact_size(width).resizable(false).frame(side).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| settings(app, ui, cid));
         });
+        settings_edge(app, ui, shown.response.rect);
         egui::Panel::top("midi_window_info").exact_size(28.0).frame(bar.inner_margin(egui::Margin::symmetric(8, 3))).show(ui, |ui| {
             egui::ScrollArea::horizontal().show(ui, |ui| ui.horizontal_centered(|ui| info_line::show(app, ui, cid)));
         });
@@ -196,19 +224,21 @@ fn transport(app: &mut SoundApp, ui: &mut Ui, cid: Option<ClipId>) {
     if icon_button(ui, size, "rtz", false, "Return to Zero").clicked() {
         run(app, "transport.rtz", json!({}));
     }
-    if icon_button(ui, size, "stop", false, "Stop").clicked() {
-        run(app, "transport.stop", json!({}));
-    }
+    // The keys of the main toolbar, in their colours.
+    let below = ui.max_rect().bottom();
+    crate::toolbar::stop_button(app, ui, size);
     let playing = app.is_playing();
-    if icon_button(ui, size, "play", playing, "Play").clicked() {
-        run(app, "transport.toggle", json!({}));
-    }
+    crate::toolbar::play_button(app, ui, size);
+    crate::toolbar::record_button(app, ui, size, below);
     let looping = app.engine.session().edit.loop_playback;
     if icon_button(ui, size, "loop", looping, "Loop Playback").clicked() {
         run(app, "options.loop_playback", json!({"value": !looping}));
     }
-    ui.add_space(6.0);
     let s = app.engine.session_arc();
+    if let Some(track) = cid.and_then(|id| s.find_clip(id)).and_then(|(t, _)| s.track(t)) {
+        solo(app, ui, track, size);
+    }
+    ui.add_space(6.0);
     let at = info_line::place_text(&s.tempo, s.tempo.samples_to_ticks(app.position(), s.sample_rate));
     ui.label(egui::RichText::new(at).font(mono(15.0)));
     ui.add_space(10.0);
@@ -227,6 +257,18 @@ fn transport(app: &mut SoundApp, ui: &mut Ui, cid: Option<ClipId>) {
         }
         ui.add(egui::Label::new(format!("{name}  ·  {}", clip.name)).truncate());
     });
+}
+
+/// Solo for the clip's track: the key it has in the mixer and in its header.
+fn solo(app: &mut SoundApp, ui: &mut Ui, track: &orion_model::Track, size: egui::Vec2) {
+    let name = crate::localized_format!("Solo the track {track}", track = track.name);
+    let key = crate::widgets::text_toggle(ui, size, "S", track.mixer.solo, Tokens::current().solo, &name);
+    if track.mixer.solo_safe {
+        crate::solo_mute::mark_solo_safe(ui, &key, track.mixer.solo);
+    }
+    let mods = ui.input(|i| i.modifiers);
+    crate::solo_mute::solo_button(app, track.id, &key, mods);
+    key.on_hover_text(name);
 }
 
 /// The notes an action of the column is for: the selected ones, or all of them.
@@ -340,16 +382,17 @@ fn scale(app: &mut SoundApp, ui: &mut Ui, cid: ClipId) {
         });
         combo.response.accessible_name(text("Root"));
         let shown = key.map_or_else(|| text("No Scale"), |k| text(k.scale.name));
-        let combo = egui::ComboBox::from_id_salt("midi_scale").width(112.0).selected_text(shown).show_ui(ui, |ui| {
-            if ui.selectable_label(key.is_none(), text("No Scale")).clicked() {
-                set = Some(json!({"scale": "none"}));
-            }
-            for s in SCALES {
-                if ui.selectable_label(key.is_some_and(|k| k.scale == s), text(s.name)).clicked() {
-                    set = Some(json!({"scale": s.id}));
+        let combo =
+            egui::ComboBox::from_id_salt("midi_scale").width((ui.available_width() - 20.0).max(112.0)).selected_text(shown).show_ui(ui, |ui| {
+                if ui.selectable_label(key.is_none(), text("No Scale")).clicked() {
+                    set = Some(json!({"scale": "none"}));
                 }
-            }
-        });
+                for s in SCALES {
+                    if ui.selectable_label(key.is_some_and(|k| k.scale == s), text(s.name)).clicked() {
+                        set = Some(json!({"scale": s.id}));
+                    }
+                }
+            });
         combo.response.accessible_name(text("Scale"));
     });
     ui.add_enabled_ui(key.is_some(), |ui| {
@@ -437,11 +480,12 @@ fn groove(app: &mut SoundApp, ui: &mut Ui, cid: ClipId) {
         app.midi.settings.groove = "swing16";
     }
     let shown = choices().find(|(id, _)| *id == app.midi.settings.groove).map_or("", |(_, name)| name);
-    let combo = egui::ComboBox::from_id_salt("midi_groove").width(172.0).selected_text(text(shown)).show_ui(ui, |ui| {
-        for (id, name) in choices() {
-            ui.selectable_value(&mut app.midi.settings.groove, id, text(name));
-        }
-    });
+    let combo =
+        egui::ComboBox::from_id_salt("midi_groove").width((ui.available_width() - 16.0).max(172.0)).selected_text(text(shown)).show_ui(ui, |ui| {
+            for (id, name) in choices() {
+                ui.selectable_value(&mut app.midi.settings.groove, id, text(name));
+            }
+        });
     combo.response.accessible_name(text("Groove"));
     slider(ui, text("Timing"), &mut app.midi.settings.timing, 0..=100, " %");
     slider(ui, text("Accents"), &mut app.midi.settings.accents, 0..=100, " %");

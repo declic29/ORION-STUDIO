@@ -103,6 +103,6 @@ fn the_edit_window_has_no_insert_or_send_column() {
     app.run("window.edit", json!({})).unwrap();
     pick(&mut app, "View > Edit Window Views > All");
     let h = harness(app);
-    assert!(shown(&h).is_empty() && h.query_all_by_label_contains("Send A").count() == 0);
+    assert!(shown(&h).is_empty() && h.query_all_by_label_contains("Send 1").count() == 0);
     assert!(insert_items("View > Edit Window Views").is_empty());
 }

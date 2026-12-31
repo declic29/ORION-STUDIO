@@ -213,7 +213,7 @@ pub(crate) fn insert_slot(app: &mut SoundApp, ui: &mut Ui, track: &Track, slot: 
     let icon = (ins.is_some() && r.width() >= COMPACT_SLOT).then(|| window_icon(ui, track, slot, r));
     let name = ins.as_ref().map(shown_name).unwrap_or_default();
     resp.widget_info(|| {
-        let mut w = egui::WidgetInfo::labeled(egui::Role::Button, true, crate::localized_format!("Insert {} for {}", slot_letter(slot), track.name));
+        let mut w = egui::WidgetInfo::labeled(egui::Role::Button, true, crate::localized_format!("Insert {} for {}", slot_number(slot), track.name));
         w.current_text_value = ins
             .as_ref()
             .map(|i| if i.bypass { crate::localized_format!("{}, bypassed", name) } else { crate::localized_format!("{}, active", name) });
@@ -332,11 +332,11 @@ pub(crate) fn insert_slot(app: &mut SoundApp, ui: &mut Ui, track: &Track, slot: 
 /// picked there replaces the slot's plugin in one undo step, and the new one starts from its own
 /// defaults.
 fn insert_dot(ui: &mut Ui, track: &Track, slot: usize, r: Rect) -> egui::Response {
-    let letter = (b'A' + slot as u8) as char;
+    let number = slot_number(slot);
     let dot = r.expand(1.0).with_max_x(r.min.x + DOT_WIDTH);
     let resp = ui.interact(dot, ui.scope_id().with(("ins-dot", track.id.0, slot)), Sense::click());
     resp.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, true, crate::localized_format!("Replace Insert {} for {}", letter, track.name))
+        egui::WidgetInfo::labeled(egui::Role::Button, true, crate::localized_format!("Replace Insert {} for {}", number, track.name))
     });
     resp
 }
@@ -347,7 +347,7 @@ fn window_icon(ui: &mut Ui, track: &Track, slot: usize, r: Rect) -> egui::Respon
     let place = r.expand(1.0).with_min_x(r.max.x - ICON_WIDTH);
     let resp = ui.interact(place, ui.scope_id().with(("ins-window", track.id.0, slot)), Sense::click());
     resp.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, true, crate::localized_format!("Window of Insert {} for {}", slot_letter(slot), track.name))
+        egui::WidgetInfo::labeled(egui::Role::Button, true, crate::localized_format!("Window of Insert {} for {}", slot_number(slot), track.name))
     });
     resp
 }
@@ -406,8 +406,8 @@ fn slot_tip(name: &str, mac: bool, many: &str) -> String {
     tip
 }
 
-fn slot_letter(slot: usize) -> char {
-    (b'A' + slot.min(25) as u8) as char
+fn slot_number(slot: usize) -> usize {
+    slot + 1
 }
 
 /// A press on a used slot with bypass keys held, noted while the slots are drawn. Its place and

@@ -232,7 +232,7 @@ pub struct Tokens {
     pub knob_ring: Color32,
     /// Pan knob pointer.
     pub knob_pointer: Color32,
-    /// Mix-window section captions (INSERTS A-E, I/O…).
+    /// Mix-window section captions (INSERTS 1-5, I/O…).
     pub section_label: Color32,
     /// Plugin slots, as Pro Tools draws them: the well they sit in, an empty slot, a used slot's
     /// face (top, bottom), that of an insert that is on, of one that is off with its name, and the dots, letters and arrows on them.

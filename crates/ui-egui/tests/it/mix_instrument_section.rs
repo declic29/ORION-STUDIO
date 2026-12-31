@@ -20,7 +20,7 @@ fn only_strips_that_can_host_an_instrument_show_the_instrument_section() {
     let mut app = SoundApp::new(engine, None, Services::default());
     app.run("window.mix", json!({})).unwrap();
     app.run("view.mix_section", json!({"section": "instruments"})).unwrap();
-    // Hide Inserts A-E, so the only insert slots left are the Instrument section's own.
+    // Hide Inserts 1-5, so the only insert slots left are the Instrument section's own.
     app.run("view.mix_section", json!({"section": "inserts"})).unwrap();
     assert!(!app.ui.mix_views.iter().any(|v| v == "inserts"));
     let mut h = egui_kittest::Harness::builder()
@@ -41,8 +41,8 @@ fn only_strips_that_can_host_an_instrument_show_the_instrument_section() {
     for track in ["Keys", "Seq"] {
         assert!(h.query_by_label_contains(&format!("Instrument for {track}")).is_some(), "{track}'s strip has an instrument slot");
     }
-    assert!(h.query_by_label("Insert A for Synth").is_some(), "the instrument-insert strip's Instrument section shows that insert");
-    assert!(h.query_by_label("Insert A for Vox").is_none(), "a plain audio strip's Instrument section has no slot");
+    assert!(h.query_by_label("Insert 1 for Synth").is_some(), "the instrument-insert strip's Instrument section shows that insert");
+    assert!(h.query_by_label("Insert 1 for Vox").is_none(), "a plain audio strip's Instrument section has no slot");
     for track in ["Vox", "Verb"] {
         assert!(h.query_by_label_contains(&format!("Instrument for {track}")).is_none(), "{track}'s strip has no instrument slot");
     }

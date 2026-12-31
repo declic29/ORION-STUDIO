@@ -374,3 +374,55 @@ fn the_mute_tool_and_its_key_mute_notes_and_let_them_play_again() {
     h.run_steps(3);
     assert_eq!((muted(&h), h.state().midi.selected.clone()), (vec![true, true, false, false], vec![0, 1]));
 }
+
+#[test]
+fn the_settings_are_as_wide_as_their_edge_is_dragged() {
+    let (mut h, _) = harness();
+    let before = roll(&h);
+    let side = h.get_by_label("Applies to all the notes").rect().left() - 8.0;
+    let edge = egui::pos2(side + 202.0, before.center().y);
+    h.drag_at(edge);
+    h.run_steps(2);
+    for step in 1..=10 {
+        h.hover_at(edge + vec2(15.0 * step as f32, 0.0));
+        h.run_steps(1);
+    }
+    h.drop_at(edge + vec2(150.0, 0.0));
+    h.run_steps(3);
+    assert!((roll(&h).min.x - before.min.x - 148.0).abs() < 4.0, "the notes begin {} further", roll(&h).min.x - before.min.x);
+    assert!(h.state().ui.midi_settings_width > 340.0);
+}
+
+/// The keys light up in the track's colour while the playhead is on their notes, and only then.
+#[test]
+fn the_keys_light_up_as_the_session_plays() {
+    let (mut h, clip) = harness();
+    let color = h.state().engine.session().find_clip(ClipId(clip)).and_then(|(t, _)| h.state().engine.session().track(t)).unwrap().color;
+    let lit = |h: &Harness<'_, SoundApp>| {
+        let (keys, ink) = (roll(h).min.x, egui::Color32::from_rgb(color[0], color[1], color[2]));
+        let on_keys = |s: &&egui::epaint::ClippedShape| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == ink && r.rect.max.x < keys && r.rect.min.x > keys - 60.0 && s.clip_rect.max.x <= keys + 1.0);
+        h.output().shapes.iter().filter(on_keys).count()
+    };
+    assert_eq!(lit(&h), 0, "stopped, none does");
+    h.state_mut().run("transport.play", json!({})).unwrap();
+    h.run_steps(2);
+    assert_eq!(lit(&h), 1, "the note of the first beat");
+}
+
+#[test]
+fn the_solo_key_is_that_of_the_track() {
+    let (mut h, clip) = harness();
+    let (track, name) = {
+        let s = h.state().engine.session();
+        let t = s.find_clip(ClipId(clip)).and_then(|(t, _)| s.track(t)).unwrap();
+        (t.id, t.name.clone())
+    };
+    for on in [true, false] {
+        h.get_by_label(&format!("Solo the track {name}")).click();
+        h.run_steps(3);
+        assert_eq!(h.state().engine.session().track(track).unwrap().mixer.solo, on);
+    }
+    for key in ["Stop", "Record"] {
+        assert!(h.query_all_by_label_contains(key).next().is_some());
+    }
+}

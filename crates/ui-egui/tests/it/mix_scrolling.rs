@@ -42,7 +42,7 @@ pub(super) fn wheel(h: &mut Harness<SoundApp>, at: Pos2, delta: Vec2) {
 fn a_short_mix_reveals_its_lower_controls_by_wheel_and_thumb() {
     let size = vec2(1000.0, 600.0);
     let mut h = mix(size, 1);
-    let top = "Insert A for Channel 1";
+    let top = "Insert 1 for Channel 1";
     let fader = "Channel 1 level";
     let initial = h.get_by_label(top).rect().center();
     let before = h.state().engine.session().clone();
@@ -78,11 +78,11 @@ fn a_short_mix_reveals_its_lower_controls_by_wheel_and_thumb() {
 fn tab_reveals_a_clipped_mix_control_without_changing_horizontal_scroll() {
     let size = vec2(1000.0, 600.0);
     let mut h = mix(size, 14);
-    let anchor = "Insert A for Channel 8";
+    let anchor = "Insert 1 for Channel 8";
     let record = "Record enable for Channel 8";
     let solo = "Solo for Channel 8";
     let mute = "Mute for Channel 8";
-    let first = h.get_by_label("Insert A for Channel 1").rect().center();
+    let first = h.get_by_label("Insert 1 for Channel 1").rect().center();
     let unscrolled_x = h.get_by_label(anchor).rect().center().x;
 
     // Start with both axes able to scroll, and a nonzero horizontal offset.
@@ -128,8 +128,8 @@ fn a_tall_mix_still_scrolls_horizontally_when_the_strips_overflow() {
     let further_sections = orion_engine::cmd::INSERT_SECTIONS.len() - 2;
     let size = vec2(1000.0, 1400.0 + 110.0 * further_sections as f32);
     let mut h = mix(size, 14);
-    let first = h.get_by_label("Insert A for Channel 1").rect().center();
-    let last = "Insert A for Channel 14";
+    let first = h.get_by_label("Insert 1 for Channel 1").rect().center();
+    let last = "Insert 1 for Channel 14";
     assert!(h.get_by_label(last).rect().left() > size.x);
     assert!(h.query_by_role_and_label(Role::ScrollBar, "Mix").is_none());
 

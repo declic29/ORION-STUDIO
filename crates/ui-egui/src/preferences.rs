@@ -545,6 +545,8 @@ pub fn show(app: &mut SoundApp, ctx: &egui::Context) {
     }
 
     let shown = window.show(ctx, |ui| {
+        crate::form::dress(ui);
+        ui.spacing_mut().item_spacing.y = 6.0;
         ui.horizontal(|ui| {
             let (icon_rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
             crate::icons::draw(ui.painter(), icon_rect.shrink(1.0), "zoom", Tokens::current().text_dim);
@@ -559,7 +561,6 @@ pub fn show(app: &mut SoundApp, ctx: &egui::Context) {
             }
         });
         let page = tabs(ui, &mut requested_page, &search);
-        ui.separator();
 
         // Reserve the same body height on every page. Only screens shorter than the normal window
         // get an emergency scroll area, keeping the footer reachable without changing tall-screen
@@ -660,23 +661,13 @@ fn preferences_window_height(screen_height: f32) -> f32 {
 /// until the user explicitly picks a tab or the requested page is visible again.
 fn tabs(ui: &mut egui::Ui, requested_page: &mut PreferencesPage, search: &str) -> PreferencesPage {
     let mut shown_page = *requested_page;
-    let t = Tokens::current();
     egui::ScrollArea::horizontal().id_salt("preferences_tabs").show(ui, |ui| {
-        ui.horizontal(|ui| {
-            for candidate in PreferencesPage::ALL {
-                let hit = page_matches(candidate, search);
-                let text = if !search.is_empty() && hit {
-                    RichText::new(crate::localization::text(candidate.label())).color(t.meter_yellow)
-                } else {
-                    RichText::new(crate::localization::text(candidate.label()))
-                };
-                if ui.selectable_label(shown_page == candidate, text).clicked() {
-                    *requested_page = candidate;
-                    shown_page = candidate;
-                }
-            }
-        });
+        let all = PreferencesPage::ALL.into_iter().map(|p| (p, crate::localization::text(p.label())));
+        crate::form::tabs(ui, &mut shown_page, all, |p| !search.is_empty() && page_matches(p, search));
     });
+    if shown_page != *requested_page {
+        *requested_page = shown_page;
+    }
     shown_page
 }
 
@@ -712,18 +703,13 @@ fn section_ui(app: &mut SoundApp, ui: &mut egui::Ui, page: PreferencesPage, sect
 fn section_frame(ui: &mut egui::Ui, section: Section, search: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
     let t = Tokens::current();
     let section_hit = text_matches(&bilingual(section.title), search);
-    let stroke = if !search.is_empty() && section_hit { Stroke::new(1.5, t.meter_yellow) } else { Stroke::new(1.0, t.border) };
-    egui::Frame::new().fill(t.panel_bg2).stroke(stroke).corner_radius(3.0).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
-        ui.set_min_width((ui.available_width() - 12.0).max(280.0));
-        egui::Frame::new().fill(t.toolbar_group).inner_margin(egui::Margin::symmetric(6, 3)).show(ui, |ui| {
-            let title = if !search.is_empty() && section_hit {
-                RichText::new(crate::localization::text(section.title)).strong().color(t.meter_yellow)
-            } else {
-                RichText::new(crate::localization::text(section.title)).strong()
-            };
-            ui.label(title);
-        });
-        ui.add_space(3.0);
+    let lit = !search.is_empty() && section_hit;
+    let edge = if lit { Stroke::new(1.5, t.meter_yellow) } else { Stroke::new(1.0, t.border_light.gamma_multiply(0.7)) };
+    let title = RichText::new(crate::localization::text(section.title)).font(crate::theme::bold(12.5));
+    ui.label(title.color(if lit { t.meter_yellow } else { t.text }));
+    let card = egui::Frame::new().fill(t.panel_bg).stroke(edge).corner_radius(8).inner_margin(egui::Margin::symmetric(12, 8));
+    card.show(ui, |ui| {
+        ui.set_min_width((ui.available_width()).max(270.0));
         add_contents(ui);
     });
 }

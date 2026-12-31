@@ -60,7 +60,7 @@ fn inserted(h: &Harness<SoundApp>) -> Option<String> {
 fn picking_a_plugin_for_an_empty_insert_opens_it() {
     let (category, plugin, _) = two_effects();
     let mut h = harness(vox(), MainWindow::Mix);
-    pick(&mut h, "Insert A for Vox", &category, plugin.name);
+    pick(&mut h, "Insert 1 for Vox", &category, plugin.name);
     assert_eq!(inserted(&h).as_deref(), Some(plugin.id));
     let id = vox_id(&h);
     assert_eq!(h.state().ui.plugin_windows, vec![(id, 0)], "the new insert's window opened");
@@ -70,7 +70,7 @@ fn picking_a_plugin_for_an_empty_insert_opens_it() {
 #[test]
 fn picking_from_the_slot_panel_opens_it_too() {
     let mut h = harness(vox(), MainWindow::Mix);
-    h.get_by_label("Insert A for Vox").click();
+    h.get_by_label("Insert 1 for Vox").click();
     h.run_steps(3);
     assert!(h.state().ui.show_plugin_slot, "a click on an empty slot opens the slot panel");
     h.event(egui::Event::Text("reverb".into()));
@@ -94,11 +94,11 @@ fn a_plugin_window_does_not_cover_the_slot_panel_it_was_picked_from() {
         engine.execute("mix.insert", &json!({"track": track.0, "slot": 0, "plugin": two_effects().1.id})).unwrap();
         let mut h = harness(engine, MainWindow::Mix);
         if first_window_open {
-            h.get_by_label("Window of Insert A for Vox").click();
+            h.get_by_label("Window of Insert 1 for Vox").click();
             h.run_steps(3);
             assert_eq!(h.state().ui.plugin_windows, vec![(track, 0)]);
         }
-        h.get_by_label("Insert B for Vox").click();
+        h.get_by_label("Insert 2 for Vox").click();
         h.run_steps(3);
         h.event(egui::Event::Text("reverb".into()));
         h.run_steps(2);
@@ -112,7 +112,7 @@ fn a_plugin_window_does_not_cover_the_slot_panel_it_was_picked_from() {
         assert!(!window.intersects(search), "{window:?} covers the search at {search:?}, a window open before: {first_window_open}");
         if first_window_open {
             // Back to the first plugin, whose window stood over the panel's place before the panel was there.
-            h.get_by_label("Window of Insert A for Vox").click();
+            h.get_by_label("Window of Insert 1 for Vox").click();
             h.run_steps(5);
             assert_eq!(h.state().ui.plugin_windows, vec![(track, 0)]);
             let window = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("plugin", track.0, 0usize)))).unwrap();
@@ -130,7 +130,7 @@ fn replacing_a_filled_insert_opens_the_new_plugin() {
     engine.execute("mix.insert", &json!({"track": track.0, "slot": 0, "plugin": first.id})).unwrap();
     let mut h = harness(engine, MainWindow::Mix);
     assert!(h.state().ui.plugin_windows.is_empty(), "nothing opens before a pick");
-    pick(&mut h, "Insert A for Vox", &category, second.name);
+    pick(&mut h, "Insert 1 for Vox", &category, second.name);
     assert_eq!(inserted(&h).as_deref(), Some(second.id));
     assert_eq!(h.state().ui.plugin_windows, vec![(track, 0)]);
 }
@@ -155,7 +155,7 @@ fn the_dot_of_a_filled_insert_replaces_its_plugin_in_one_undo_step() {
     let (engine, param, tweaked) = filled_with_a_tweak(first);
     let mut h = harness(engine, MainWindow::Mix);
     let track = vox_id(&h);
-    h.get_by_label("Replace Insert A for Vox").click();
+    h.get_by_label("Replace Insert 1 for Vox").click();
     h.run_steps(3);
     assert!(h.state().ui.plugin_windows.is_empty(), "the dot opens the list, not the plugin's window");
     h.get_by_label(&category).hover();
@@ -180,7 +180,7 @@ fn enter_on_a_focused_dot_opens_the_plugin_list() {
     let (engine, _, _) = filled_with_a_tweak(first);
     let mut h = harness(engine, MainWindow::Mix);
     assert!(h.query_by_label(&category).is_none(), "no list before");
-    h.get_by_label("Replace Insert A for Vox").focus();
+    h.get_by_label("Replace Insert 1 for Vox").focus();
     h.run_steps(2);
     h.key_press(Key::Enter);
     h.run_steps(3);
@@ -196,7 +196,7 @@ fn right_and_command_clicks_on_the_dot_act_as_on_the_slot() {
     let (_, first, _) = two_effects();
     let (engine, _, _) = filled_with_a_tweak(first);
     let mut h = harness(engine, MainWindow::Mix);
-    let at = h.get_by_label("Replace Insert A for Vox").rect().center();
+    let at = h.get_by_label("Replace Insert 1 for Vox").rect().center();
     let press = |h: &mut Harness<SoundApp>, button: PointerButton, modifiers: Modifiers| {
         h.hover_at(at);
         h.event(Event::ModifiersChanged(modifiers));
@@ -228,11 +228,11 @@ fn tab_from_the_slot_reaches_the_dot_and_space_opens_its_list() {
     let (category, first, _) = two_effects();
     let (engine, _, _) = filled_with_a_tweak(first);
     let mut h = harness(engine, MainWindow::Mix);
-    h.get_by_label("Insert A for Vox").focus();
+    h.get_by_label("Insert 1 for Vox").focus();
     h.run_steps(2);
     h.key_press(Key::Tab);
     h.run_steps(2);
-    assert!(h.get_by_label("Replace Insert A for Vox").is_focused(), "Tab moves from the slot to its dot");
+    assert!(h.get_by_label("Replace Insert 1 for Vox").is_focused(), "Tab moves from the slot to its dot");
     h.key_press(Key::Space);
     h.run_steps(3);
     assert!(h.query_by_label(&category).is_some(), "Space opened the plugin list");
@@ -247,8 +247,8 @@ fn a_search_typed_in_the_dot_list_does_not_carry_into_the_slot_menu() {
     let (_, first, _) = two_effects();
     let (engine, _, _) = filled_with_a_tweak(first);
     let mut h = harness(engine, MainWindow::Mix);
-    let at = h.get_by_label("Replace Insert A for Vox").rect().center();
-    h.get_by_label("Replace Insert A for Vox").click();
+    let at = h.get_by_label("Replace Insert 1 for Vox").rect().center();
+    h.get_by_label("Replace Insert 1 for Vox").click();
     h.run_steps(3);
     h.event(Event::Text(first.name[..3].to_lowercase()));
     h.run_steps(2);
@@ -270,7 +270,7 @@ fn picking_the_plugin_the_slot_holds_keeps_its_settings() {
     let mut h = harness(engine, MainWindow::Mix);
     let track = vox_id(&h);
     let revision = h.state().engine.revision;
-    h.get_by_label("Replace Insert A for Vox").click();
+    h.get_by_label("Replace Insert 1 for Vox").click();
     h.run_steps(3);
     h.get_by_label(&category).hover();
     h.run_steps(3);
@@ -298,7 +298,7 @@ fn the_hosted_format_submenus_open_on_hover() {
     };
     let mut h = harness(vox(), MainWindow::Mix);
     // A right-click opens the quick menu (a click on an empty slot opens the slot panel instead).
-    h.get_by_label("Insert A for Vox").click_secondary();
+    h.get_by_label("Insert 1 for Vox").click_secondary();
     h.run_steps(3);
     for (format, empty) in [("CLAP", "No CLAP plugins found"), ("VST3", "No VST3 plugins found")] {
         h.get_by_label(format).hover();

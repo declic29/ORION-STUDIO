@@ -3,6 +3,7 @@
 //! records with the session.
 
 use crate::SoundApp;
+use crate::form;
 use crate::localization::{error_text, text};
 use egui::{Button, Color32, RichText, vec2};
 use orion_playback::mmc::{self, ALL_DEVICES, MOST_TRACKS, Order};
@@ -184,7 +185,7 @@ fn choose(app: &mut SoundApp, ui: &mut egui::Ui) {
     let now = app.machine_profile().map(|p| p.name.clone()).unwrap_or_default();
     let names: Vec<String> = app.ui.machines.iter().map(|m| m.name.clone()).collect();
     let mut chosen = app.ui.machine;
-    let combo = egui::ComboBox::from_id_salt("machine_in_use").width(180.0).selected_text(now).show_ui(ui, |ui| {
+    let combo = form::list("machine_in_use", now).width(180.0).show_ui(ui, |ui| {
         for (i, name) in names.into_iter().enumerate() {
             ui.selectable_value(&mut chosen, i, name);
         }
@@ -259,78 +260,83 @@ fn profiles(app: &mut SoundApp, ctx: &egui::Context) {
     if !open_now {
         return;
     }
-    let window = crate::window_style::window(text("Machine Track Arming Profiles"))
+    let window = form::window(text("Machine Track Arming Profiles"))
         .id(egui::Id::unique("Machine Track Arming Profiles"))
         .default_pos(ctx.content_rect().center() - egui::vec2(220.0, 280.0));
-    let shown = window.open(&mut open_now).default_width(420.0).show(ctx, |ui| profile(app, ui));
+    let shown = window.open(&mut open_now).default_width(520.0).show(ctx, |ui| form::body(ui, |ui| profile(app, ui)));
     crate::panels::escape_window(ctx, &shown, &mut open_now);
     app.machine.profiles = open_now;
 }
 
 /// The machine in use, to choose and to set.
 pub(crate) fn profile(app: &mut SoundApp, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
-        choose(app, ui);
-        if ui.button(text("New")).clicked() {
-            let name = crate::localized_format!("Machine {n}", n = app.ui.machines.len() + 1);
-            app.machine.armed.clear();
-            app.send_arming();
-            app.ui.machines.push(Profile { name, ..Profile::default() });
-            app.ui.machine = app.ui.machines.len() - 1;
-        }
-        if ui.add_enabled(app.ui.machines.len() > 1, Button::new(text("Delete"))).clicked() {
-            app.machine.armed.clear();
-            app.send_arming();
-            app.ui.machines.remove(app.ui.machine);
-            app.ui.machine = 0;
-        }
+    form::card(ui, |ui| {
+        form::wide(ui, |ui| {
+            choose(app, ui);
+            if ui.button(text("New")).clicked() {
+                let name = crate::localized_format!("Machine {n}", n = app.ui.machines.len() + 1);
+                app.machine.armed.clear();
+                app.send_arming();
+                app.ui.machines.push(Profile { name, ..Profile::default() });
+                app.ui.machine = app.ui.machines.len() - 1;
+            }
+            if ui.add_enabled(app.ui.machines.len() > 1, Button::new(text("Delete"))).clicked() {
+                app.machine.armed.clear();
+                app.send_arming();
+                app.ui.machines.remove(app.ui.machine);
+                app.ui.machine = 0;
+            }
+        });
     });
-    ui.separator();
     let ports = app.machine.ports.clone();
     let Some(p) = app.ui.machines.get_mut(app.ui.machine) else { return };
-    fields(p, &ports, ui);
+    let look = form::section(ui, text("Settings"), |ui| fields(p, &ports, ui));
+    form::section(ui, text("Track names"), |ui| track_names(p, ui));
     app.machine.armed.retain(|t| *t < p.tracks.len());
-    if ui.button(text("Look for MIDI outputs again")).clicked() {
+    if look {
         app.machine.ports = orion_playback::sync::output_ports().unwrap_or_default();
     }
 }
 
-fn fields(p: &mut Profile, ports: &[String], ui: &mut egui::Ui) {
-    egui::Grid::new("machine_profile").num_columns(2).show(ui, |ui| {
-        let label = ui.label(text("Name"));
-        ui.add(egui::TextEdit::singleline(&mut p.name).char_limit(60)).labelled_by(label.id);
-        ui.end_row();
-        let label = ui.label(text("MIDI output"));
+/// The machine's settings; whether the outputs are to be looked for again.
+fn fields(p: &mut Profile, ports: &[String], ui: &mut egui::Ui) -> bool {
+    form::row(ui, text("Name"), |ui, name| {
+        let field = egui::TextEdit::singleline(&mut p.name).char_limit(60).desired_width(form::FIELD).margin(egui::Margin::symmetric(8, 5));
+        ui.add(field).labelled_by(name);
+    });
+    form::row(ui, text("MIDI output"), |ui, name| {
         let now = if p.port.is_empty() { text("None").to_owned() } else { p.port.clone() };
-        let combo = egui::ComboBox::from_id_salt("machine_port").width(230.0).selected_text(now).show_ui(ui, |ui| {
+        let combo = form::list("machine_port", now).show_ui(ui, |ui| {
             ui.selectable_value(&mut p.port, String::new(), text("None"));
             for port in ports {
                 ui.selectable_value(&mut p.port, port.clone(), port);
             }
         });
-        combo.response.labelled_by(label.id);
-        ui.end_row();
-        let label = ui.label(text("Device number"));
-        ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut p.device).range(0..=ALL_DEVICES)).labelled_by(label.id);
-            ui.label(RichText::new(text("127: any machine")).small());
-        });
-        ui.end_row();
-        let label = ui.label(text("Tracks"));
+        combo.response.labelled_by(name);
+    });
+    form::row(ui, text("Device number"), |ui, name| {
+        ui.add(egui::DragValue::new(&mut p.device).range(0..=ALL_DEVICES)).labelled_by(name);
+        form::note(ui, text("127: any machine"));
+    });
+    form::row(ui, text("Tracks"), |ui, name| {
         let mut count = p.tracks.len();
-        if ui.add(egui::DragValue::new(&mut count).range(1..=MOST_TRACKS)).labelled_by(label.id).changed() {
+        if ui.add(egui::DragValue::new(&mut count).range(1..=MOST_TRACKS)).labelled_by(name).changed() {
             p.tracks.resize(count.clamp(1, MOST_TRACKS), String::new());
         }
-        ui.end_row();
     });
-    ui.checkbox(&mut p.follow, text("Follow the transport: play, stop and record with the session"));
-    ui.collapsing(text("Track names"), |ui| {
-        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+    form::switch(ui, &mut p.follow, text("Follow the transport: play, stop and record with the session"));
+    form::foot(ui, |ui| ui.button(text("Look for MIDI outputs again")).clicked())
+}
+
+fn track_names(p: &mut Profile, ui: &mut egui::Ui) {
+    egui::ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
+        egui::Grid::new("machine_names").num_columns(4).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
             for (i, name) in p.tracks.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    let label = ui.label((i + 1).to_string());
-                    ui.add(egui::TextEdit::singleline(name).char_limit(16).desired_width(160.0)).labelled_by(label.id);
-                });
+                let label = ui.weak((i + 1).to_string());
+                ui.add_sized(vec2(170.0, 24.0), egui::TextEdit::singleline(name).char_limit(16)).labelled_by(label.id);
+                if i % 2 == 1 {
+                    ui.end_row();
+                }
             }
         });
     });

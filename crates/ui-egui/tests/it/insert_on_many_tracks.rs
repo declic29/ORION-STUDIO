@@ -49,7 +49,7 @@ fn effect() -> &'static orion_dsp::PluginInfo {
 /// Opens the quick menu of Vox's empty slot A (a right-click; a click opens the slot panel) and picks `plugin` with
 /// `mods` held.
 fn pick_on_vox(h: &mut Harness<SoundApp>, plugin: &orion_dsp::PluginInfo, mods: Modifiers) {
-    h.get_by_label("Insert A for Vox").click_secondary();
+    h.get_by_label("Insert 1 for Vox").click_secondary();
     h.run_steps(3);
     h.get_by_label(&format!("{:?}", plugin.category)).hover();
     h.run_steps(3);
@@ -87,7 +87,7 @@ fn painted(h: &Harness<SoundApp>, text: &str) -> bool {
 #[test]
 fn the_picker_search_describes_the_modifiers() {
     let mut h = harness();
-    h.get_by_label("Insert A for Vox").click_secondary();
+    h.get_by_label("Insert 1 for Vox").click_secondary();
     h.run_steps(3);
     let mac = h.ctx.os().is_mac();
     let (selected, all) = (display_shortcut("Alt+Shift", mac), display_shortcut("Alt", mac));
@@ -208,7 +208,7 @@ fn the_same_summary_twice_is_announced_twice() {
     h.run_steps(2);
     let mut regions = Vec::new();
     for _ in 0..2 {
-        h.get_by_label("Insert A for Vox").click_secondary();
+        h.get_by_label("Insert 1 for Vox").click_secondary();
         h.run_steps(3);
         h.get_by_label(&format!("{:?}", plugin.category)).hover();
         h.run_steps(3);
@@ -238,7 +238,7 @@ fn alt_inserts_on_every_track() {
 fn alt_shift_enter_in_the_search_inserts_on_the_selected_tracks() {
     let plugin = effect();
     let mut h = harness();
-    h.get_by_label("Insert A for Bass").click_secondary();
+    h.get_by_label("Insert 1 for Bass").click_secondary();
     h.run_steps(3);
     h.event(egui::Event::Text(plugin.name.into()));
     h.run_steps(2);
@@ -256,7 +256,7 @@ fn alt_shift_enter_in_the_search_inserts_on_the_selected_tracks() {
 fn shift_f10_on_a_used_slot_opens_its_picker_from_the_keyboard() {
     let plugin = effect();
     let mut h = harness();
-    h.get_by_label("Insert A for Gtr").focus();
+    h.get_by_label("Insert 1 for Gtr").focus();
     h.run_steps(2);
     h.key_press_modifiers(Modifiers::SHIFT, egui::Key::F10);
     h.run_steps(3);
@@ -275,7 +275,7 @@ fn shift_f10_on_a_used_slot_opens_its_picker_from_the_keyboard() {
 #[test]
 fn the_slot_describes_the_modifiers() {
     let h = harness();
-    let slot = h.get_by_label("Insert A for Vox");
+    let slot = h.get_by_label("Insert 1 for Vox");
     let description = slot.accesskit_node().description().unwrap_or_default().to_string();
     assert!(description.contains("selected tracks") && (description.contains("Alt") || description.contains('⌥')), "{description:?}");
     assert!(description.contains("all tracks"), "{description:?}");

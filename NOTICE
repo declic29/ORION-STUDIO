@@ -453,6 +453,11 @@ https://github.com/hwangtab/valvra, revision 10bdcb6db0d0cb8f5dd243dbedce74ea73e
 GNU General Public License, version 3: crates/valvra/LICENSE. An app built with it is passed on under that licence.
 
 --------------------------------------------------------------------------------
+Space Verb (crates/space-verb)
+Sp9ceVerb, https://github.com/MistaMin/Sp9ceVerb, revision 22c8044811a27f9c61ed89872bfbf4ca2554c4d5
+MIT License, Copyright (c) 2026 Marcos Quirino Deida: crates/space-verb/LICENSE.
+
+--------------------------------------------------------------------------------
 The guitar rig (crates/guitar/cpp/core)
 Effects of Soundshed Guitar, https://github.com/webprofusion/soundshed-guitar, revision de4a5994317000d4434b59ad9fa357297ec416cf
 GNU Affero General Public License, version 3: crates/guitar/LICENSE. An app built with it is passed on under that licence, with

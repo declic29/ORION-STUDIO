@@ -682,11 +682,16 @@ pub(super) fn param_label(track: &Track, p: &AutoParam) -> String {
         let place = if *slot == orion_model::INSTRUMENT_AUTO_SLOT {
             crate::localization::text("Instrument").to_string()
         } else {
-            crate::localized_format!("Insert {letter}", letter = char::from(b'A'.saturating_add(*slot)))
+            crate::localized_format!("Insert {number}", number = u32::from(*slot) + 1)
         };
         return format!("{} · {place}", knob.name);
     }
-    orion_model::auto_param_label(p)
+    match p {
+        AutoParam::SendLevel(slot) => crate::localized_format!("Send {number} level", number = u32::from(*slot) + 1),
+        AutoParam::SendPan(slot) => crate::localized_format!("Send {number} pan", number = u32::from(*slot) + 1),
+        AutoParam::SendMute(slot) => crate::localized_format!("Send {number} mute", number = u32::from(*slot) + 1),
+        p => orion_model::auto_param_label(p),
+    }
 }
 
 pub(super) fn view_menu(app: &mut SoundApp, ui: &mut Ui, track: &Track) {
@@ -741,7 +746,7 @@ fn send_views(app: &mut SoundApp, ui: &mut Ui, track: &Track) {
         let Some(to) = s.busses.iter().find(|b| b.id == *bus).map(|b| b.format) else { continue };
         let panned = from.channels() == 1 && to == orion_model::ChannelFormat::Stereo;
         let gated = !from.is_ambisonic() && !to.is_ambisonic();
-        ui.menu_button(crate::localized_format!("Send {letter}", letter = letter.to_ascii_uppercase()), |ui| {
+        ui.menu_button(crate::localized_format!("Send {number}", number = u32::from(letter) - 96), |ui| {
             for (name, what, followed) in [("Level", "level", true), ("Pan", "pan", panned), ("Mute", "mute", gated)] {
                 let view = format!("send_{letter}_{what}");
                 if followed && ui.selectable_label(track.view == view, crate::localization::text(name)).clicked() {

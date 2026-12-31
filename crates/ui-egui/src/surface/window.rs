@@ -2,8 +2,9 @@
 
 use super::{Unit, key};
 use crate::SoundApp;
+use crate::form;
 use crate::localization::{error_text, text};
-use egui::{Button, RichText};
+use egui::Button;
 
 /// The window's own state.
 #[derive(Default)]
@@ -107,12 +108,10 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
         app.surface.view.learning = false;
         return;
     }
-    let window = crate::window_style::window(text("Control Surfaces"))
+    let window = form::window(text("Control Surfaces"))
         .id(egui::Id::unique("Control Surfaces"))
         .default_pos(ctx.content_rect().center() - egui::vec2(330.0, 260.0));
-    let shown = window.open(&mut open_now).default_width(660.0).show(ctx, |ui| {
-        contents(app, ui);
-    });
+    let shown = window.open(&mut open_now).default_width(680.0).show(ctx, |ui| form::body(ui, |ui| contents(app, ui)));
     crate::panels::escape_window(ctx, &shown, &mut open_now);
     app.surface.open = open_now;
 }
@@ -123,16 +122,16 @@ pub(crate) fn look(app: &mut SoundApp) {
 }
 
 pub(crate) fn contents(app: &mut SoundApp, ui: &mut egui::Ui) {
-    ui.label(text("Faders, knobs and keys that speak Mackie Control (MCU). Put the surface in this mode first."));
-    ui.add_space(6.0);
-    units(app, ui);
-    ui.separator();
-    keys(app, ui);
+    form::section(ui, text("Surfaces"), |ui| {
+        units(app, ui);
+        form::note(ui, text("Faders, knobs and keys that speak Mackie Control (MCU). Put the surface in this mode first."));
+    });
+    form::section(ui, text("Keys"), |ui| keys(app, ui));
 }
 
 fn port(ui: &mut egui::Ui, salt: (&str, usize), name: &str, value: &mut String, ports: &[String]) {
     let now = if value.is_empty() { text("None").to_owned() } else { value.clone() };
-    let combo = egui::ComboBox::from_id_salt(salt).width(190.0).selected_text(now).truncate().show_ui(ui, |ui| {
+    let combo = form::list(salt, now).width(170.0).show_ui(ui, |ui| {
         ui.selectable_value(value, String::new(), text("None"));
         for p in ports {
             ui.selectable_value(value, p.clone(), p);
@@ -147,11 +146,11 @@ fn units(app: &mut SoundApp, ui: &mut egui::Ui) {
         app.surface.links.iter().map(|l| l.trouble.clone().map_or(Ok(l.input.is_some() || l.output.is_some()), Err)).collect();
     let mut remove = None;
     if app.ui.surfaces.units.is_empty() {
-        ui.label(text("No surface yet. Detect finds the ones that are plugged in."));
+        form::empty(ui, text("No surface yet. Detect finds the ones that are plugged in."));
     } else {
-        egui::Grid::new("surfaces").num_columns(5).spacing([10.0, 6.0]).show(ui, |ui| {
+        egui::Grid::new("surfaces").num_columns(5).spacing([12.0, 8.0]).show(ui, |ui| {
             for head in ["MIDI input", "MIDI output", "Extender", "Status", ""] {
-                ui.label(RichText::new(if head.is_empty() { "" } else { text(head) }).strong());
+                ui.weak(if head.is_empty() { "" } else { text(head) });
             }
             ui.end_row();
             for (i, unit) in app.ui.surfaces.units.iter_mut().enumerate() {
@@ -174,8 +173,8 @@ fn units(app: &mut SoundApp, ui: &mut egui::Ui) {
     if let Some(i) = remove {
         app.ui.surfaces.units.remove(i);
     }
-    ui.horizontal(|ui| {
-        if ui.button(text("Detect")).clicked() {
+    form::foot(ui, |ui| {
+        if ui.add(crate::widgets::primary_button(text("Detect"))).clicked() {
             let count = super::detect(app);
             app.surface.view.said = (count == 0).then(|| text("No other surface found. Add it by hand, and choose its MIDI ports.").to_owned());
         }
@@ -184,36 +183,41 @@ fn units(app: &mut SoundApp, ui: &mut egui::Ui) {
             app.ui.surfaces.units.push(Unit { extender: !app.ui.surfaces.units.is_empty(), ..Unit::default() });
         }
         if let Some(said) = &app.surface.view.said {
-            ui.label(RichText::new(said).small());
+            form::note(ui, said);
         }
     });
 }
 
 fn keys(app: &mut SoundApp, ui: &mut egui::Ui) {
-    ui.label(RichText::new(text("Keys")).strong());
-    ui.label(text("Any key can run a command of the menus instead of its own."));
     let mut remove = None;
-    egui::Grid::new("surface_keys").num_columns(3).spacing([14.0, 4.0]).show(ui, |ui| {
-        for (note, id) in &app.ui.surfaces.keys {
-            ui.label(key_name(*note));
-            if ui.button(command_name(id)).clicked() {
-                app.surface.view.choosing = Some(*note);
+    if !app.ui.surfaces.keys.is_empty() {
+        egui::Grid::new("surface_keys").num_columns(3).spacing([16.0, 8.0]).show(ui, |ui| {
+            for (note, id) in &app.ui.surfaces.keys {
+                ui.label(key_name(*note));
+                if ui.button(command_name(id)).clicked() {
+                    app.surface.view.choosing = Some(*note);
+                }
+                if ui.button(text("Remove")).accessible_name(crate::localized_format!("Remove {key}", key = key_name(*note))).clicked() {
+                    remove = Some(*note);
+                }
+                ui.end_row();
             }
-            if ui.button(text("Remove")).accessible_name(crate::localized_format!("Remove {key}", key = key_name(*note))).clicked() {
-                remove = Some(*note);
-            }
-            ui.end_row();
-        }
-    });
+        });
+    }
     if let Some(note) = remove {
         app.ui.surfaces.keys.remove(&note);
     }
     let learning = app.surface.view.learning;
     let label = if learning { text("Press a key on the surface…") } else { text("Learn a Key") };
-    if ui.add_enabled(!app.ui.surfaces.units.is_empty(), Button::new(label).selected(learning)).clicked() {
-        app.surface.view.wait_for_key();
-        app.surface.view.learning = !learning;
-    }
+    form::wide(ui, |ui| {
+        form::note(ui, text("Any key can run a command of the menus instead of its own."));
+    });
+    form::foot(ui, |ui| {
+        if ui.add_enabled(!app.ui.surfaces.units.is_empty(), Button::new(label).selected(learning)).clicked() {
+            app.surface.view.wait_for_key();
+            app.surface.view.learning = !learning;
+        }
+    });
     if let Some(note) = app.surface.view.choosing {
         choose(app, ui, note);
     }

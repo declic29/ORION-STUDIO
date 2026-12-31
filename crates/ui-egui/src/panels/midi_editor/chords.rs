@@ -216,11 +216,14 @@ pub(super) fn settings(app: &mut SoundApp, ui: &mut Ui, cid: ClipId) {
         Pick::Type(i) => CHORD_TYPES.get(i).map_or_else(String::new, |c| format!("C{}", c.suffix)),
     };
     let chord = &mut app.midi.settings.chord;
-    let combo = egui::ComboBox::from_id_salt("midi_chord_type").width(168.0).selected_text(name(chord.pick)).show_ui(ui, |ui| {
-        for pick in [Pick::InKey(3), Pick::InKey(4)].into_iter().chain((0..CHORD_TYPES.len()).map(Pick::Type)) {
-            ui.selectable_value(&mut chord.pick, pick, name(pick));
-        }
-    });
+    let combo = egui::ComboBox::from_id_salt("midi_chord_type")
+        .width((ui.available_width() - 20.0).max(168.0))
+        .selected_text(name(chord.pick))
+        .show_ui(ui, |ui| {
+            for pick in [Pick::InKey(3), Pick::InKey(4)].into_iter().chain((0..CHORD_TYPES.len()).map(Pick::Type)) {
+                ui.selectable_value(&mut chord.pick, pick, name(pick));
+            }
+        });
     combo.response.accessible_name(text("Chord"));
     let length = |q: i64| {
         text(match q {
@@ -230,11 +233,14 @@ pub(super) fn settings(app: &mut SoundApp, ui: &mut Ui, cid: ClipId) {
             _ => "Whole Note",
         })
     };
-    let combo = egui::ComboBox::from_id_salt("midi_chord_length").width(168.0).selected_text(length(chord.quarters)).show_ui(ui, |ui| {
-        for q in [0, 1, 2, 4] {
-            ui.selectable_value(&mut chord.quarters, q, length(q));
-        }
-    });
+    let combo = egui::ComboBox::from_id_salt("midi_chord_length")
+        .width((ui.available_width() - 20.0).max(168.0))
+        .selected_text(length(chord.quarters))
+        .show_ui(ui, |ui| {
+            for q in [0, 1, 2, 4] {
+                ui.selectable_value(&mut chord.quarters, q, length(q));
+            }
+        });
     combo.response.accessible_name(text("Length"));
     ui.horizontal(|ui| {
         ui.label(text("Inversion"));

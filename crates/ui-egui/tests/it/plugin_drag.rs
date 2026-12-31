@@ -87,7 +87,7 @@ fn a_plugin_dropped_on_insert_c_goes_into_insert_c() {
     let mut h = harness(engine_with(&[("Voice", "audio")]), MainWindow::Mix);
     let p = built_in(false);
     browse(&mut h, p.name);
-    let (from, to) = (centre(&h, &format!("{}, ", p.name)), centre(&h, "Insert C for Voice"));
+    let (from, to) = (centre(&h, &format!("{}, ", p.name)), centre(&h, "Insert 3 for Voice"));
     drag(&mut h, from, to);
     let inserts = h.state().engine.session().tracks[0].mixer.inserts.clone();
     assert_eq!(inserts.get(2).cloned().flatten().map(|i| i.plugin), Some(p.id.to_string()), "slot C has it: {inserts:?}");
@@ -106,7 +106,7 @@ fn a_plugin_dropped_on_a_filled_slot_says_which_plugin_it_replaced() {
     h.run_steps(2);
     browse(&mut h, new.name);
     let from = centre(&h, &format!("{}, ", new.name));
-    let b = h.get_by_label("Insert C for Voice").accesskit_node().bounding_box().unwrap();
+    let b = h.get_by_label("Insert 3 for Voice").accesskit_node().bounding_box().unwrap();
     let to = egui::pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32);
     drag(&mut h, from, to);
     let inserts = h.state().engine.session().tracks[0].mixer.inserts.clone();
@@ -127,7 +127,7 @@ fn a_plugin_given_to_the_slot_that_holds_it_keeps_its_settings() {
         h.state_mut().run("mix.insert", json!({"track": track.0, "slot": 2, "plugin": p.id, "params": {param.id: value}})).unwrap();
         browse(&mut h, p.name);
         if dropped {
-            let (from, to) = (centre(&h, &format!("{}, ", p.name)), centre(&h, "Insert C for Voice"));
+            let (from, to) = (centre(&h, &format!("{}, ", p.name)), centre(&h, "Insert 3 for Voice"));
             drag(&mut h, from, to);
         } else {
             h.state_mut().plugin_browser.open_for(orion_ui_egui::plugin_browser::Target::Insert(track, 2));
@@ -140,7 +140,7 @@ fn a_plugin_given_to_the_slot_that_holds_it_keeps_its_settings() {
         let note = h.state().plugin_browser.note.clone();
         let held = h.state().engine.session().tracks[0].mixer.inserts[2].clone().unwrap();
         assert_eq!(held.params.get(param.id).copied(), Some(value), "dropped: {dropped} ({note})");
-        assert!(note.contains("already in insert C on Voice"), "dropped: {dropped}: {note}");
+        assert!(note.contains("already in insert 3 on Voice"), "dropped: {dropped}: {note}");
     }
 }
 
@@ -213,7 +213,7 @@ fn an_instrument_dropped_on_an_insert_says_where_it_goes_instead_of_failing_quie
     let mut h = harness(engine_with(&[("Voice", "audio")]), MainWindow::Mix);
     let p = built_in(true);
     browse(&mut h, p.name);
-    let (from, to) = (centre(&h, &format!("{}, ", p.name)), centre(&h, "Insert A for Voice"));
+    let (from, to) = (centre(&h, &format!("{}, ", p.name)), centre(&h, "Insert 1 for Voice"));
     drag(&mut h, from, to);
     assert!(h.state().engine.session().tracks[0].mixer.inserts.iter().all(Option::is_none), "nothing inserted");
     let note = h.state().plugin_browser.note.clone();
@@ -270,7 +270,7 @@ fn a_click_on_a_row_still_highlights_it_rather_than_starting_a_drag() {
 /// The labels of the insert menu's top level, for the first track.
 fn insert_menu(h: &mut Harness<'_, SoundApp>) -> Vec<String> {
     // A right-click: a click on an empty slot opens the slot panel.
-    h.get_by_label("Insert A for Voice").click_secondary();
+    h.get_by_label("Insert 1 for Voice").click_secondary();
     h.run_steps(3);
     h.get_all_by_role(Role::Button).filter_map(|n| n.accesskit_node().label()).collect()
 }
@@ -379,7 +379,7 @@ fn a_hidden_plugin_found_by_a_scan_after_the_menu_opened_stays_hidden() {
     let mut e = engine_with(&[("Voice", "audio")]);
     e.set_settings_dir(&dir);
     let mut h = harness(e, MainWindow::Mix);
-    h.get_by_label("Insert A for Voice").click_secondary();
+    h.get_by_label("Insert 1 for Voice").click_secondary();
     h.run_steps(3);
     // The installer builds and registers the fixture only once per process, so another test may have done it already.
     // Add the folder again now, with the menu open, so a scan publishes whatever the order of the tests.
@@ -455,7 +455,7 @@ fn a_format_switched_off_leaves_the_quick_menu_until_switched_on() {
 #[test]
 fn shift_f10_on_a_focused_slot_opens_its_quick_menu() {
     let mut h = harness(engine_with(&[("Voice", "audio")]), MainWindow::Mix);
-    h.get_by_label("Insert A for Voice").focus();
+    h.get_by_label("Insert 1 for Voice").focus();
     h.run_steps(2);
     assert!(h.query_by_label("CLAP").is_none(), "closed until asked");
     h.event(Event::Key { key: egui::Key::F10, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::SHIFT });

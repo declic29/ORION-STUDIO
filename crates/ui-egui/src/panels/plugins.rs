@@ -271,6 +271,7 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
             Some(orion_dsp::PluginView::DaftMug) => super::daft_mug::SIZE.x + 20.0,
             Some(orion_dsp::PluginView::Valvra) => super::valvra::SIZE.x + 20.0,
             Some(orion_dsp::PluginView::Guitar) => super::guitar::SIZE.x + 20.0,
+            Some(orion_dsp::PluginView::SpaceVerb) => super::space_verb::SIZE.x + 24.0,
             Some(_) => 560.0,
             None => 340.0,
         };
@@ -292,6 +293,9 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
         }
         if info.id == orion_dsp::plugins::guitar::ID {
             window = window.default_height((super::guitar::SIZE.y + 76.0).min(ctx.content_rect().height() - 60.0));
+        }
+        if info.id == orion_dsp::plugins::space_verb::ID {
+            window = window.default_height((super::space_verb::SIZE.y + 92.0).min(ctx.content_rect().height() - 60.0));
         }
         if info.id == orion_dsp::plugins::valvra::ID {
             window = window.default_height((super::valvra::SIZE.y + 76.0).min(ctx.content_rect().height() - 60.0));
@@ -478,6 +482,10 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
                 }
                 Some(orion_dsp::PluginView::Guitar) if !instrument => {
                     super::guitar::show(app, ui, tid, slot, &ins);
+                    return;
+                }
+                Some(orion_dsp::PluginView::SpaceVerb) if !instrument => {
+                    super::space_verb::show(app, ui, tid, slot, &ins);
                     return;
                 }
                 Some(orion_dsp::PluginView::Valvra) if !instrument => {

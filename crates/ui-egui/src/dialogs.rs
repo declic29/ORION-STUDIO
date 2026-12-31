@@ -21,6 +21,7 @@ mod strip_silence;
 
 #[cfg(test)]
 use audiosuite::SPEED_RAMP_CHOICES;
+pub(crate) use audiosuite::Suite;
 use audiosuite::audiosuite_window;
 pub(crate) use files::ask_before_replacing;
 pub use files::{NotUnicode, ask_to_save, open_path, open_session_bytes, run_or_ask, takes_path, unicode};
@@ -1389,6 +1390,14 @@ fn filter_floating_dialog_keys(app: &SoundApp, ctx: &egui::Context, floating: bo
     owns_enter
 }
 
+/// The look of the dialogs. New Tracks has its own.
+fn dress(ui: &mut egui::Ui, d: &Dialog) {
+    if !matches!(d, Dialog::NewTracks(_)) {
+        crate::form::dress(ui);
+    }
+    ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+}
+
 /// The title bar text of dialog `d`, in English: the window translates it.
 fn dialog_title(d: &Dialog) -> &str {
     match d {
@@ -1522,7 +1531,7 @@ pub fn show(app: &mut SoundApp, ui: &mut egui::Ui) {
             if esc {
                 return;
             }
-            ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+            dress(ui, &d);
             match &mut d {
                 Dialog::NewTracks(tracks) => {
                     if let Some(params) = tracks.show(ui, enter) {
@@ -2322,7 +2331,8 @@ fn window_of(ctx: &egui::Context, d: &Dialog, title: &str) -> egui::Window<'stat
         .id(egui::Id::unique(title))
         .collapsible(false)
         .resizable(false);
-    let window = if matches!(d, Dialog::NewTracks(_)) { window.title_bar(false).frame(new_tracks::frame()) } else { window };
+    let roomy = crate::window_style::frame().inner_margin(egui::Margin::same(14));
+    let window = if matches!(d, Dialog::NewTracks(_)) { window.title_bar(false).frame(new_tracks::frame()) } else { window.frame(roomy) };
     if d.floats() {
         window.pivot(Align2::CENTER_CENTER).default_pos(ctx.content_rect().center() + vec2(0.0, -80.0))
     } else {

@@ -7,10 +7,13 @@ use craft_audio::AudioBuffer;
 use orion_dsp::offline::{SpeedRampChange, SpeedRampSelection};
 #[cfg(test)]
 use orion_model::FileFormat;
-use orion_model::{Clip, ClipContent, ClipId, TrackId, TrackKind};
+use orion_model::{Clip, ClipContent, ClipId, Session, TrackId, TrackKind};
 use serde_json::{Value, json};
 
 mod insert;
+pub mod shape;
+
+use shape::Params;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -20,7 +23,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "AudioSuite Process",
             [],
             None,
-            "{process: <built-in plugin id (engine.plugins)> | normalize | reverse | invert | gain | duplicate | time_stretch | pitch_shift | varispeed | speed_ramp | signal_generator, params?: {..}, clips?, tracks?, start?, end?} — signal_generator fills start..end (default: the selection) with a new clip on each audio track in `tracks` (default: the selected tracks); speed_ramp takes change (0 slow down, 1 speed up), selection (0 fit to, 1 extend) and fades (1 on, 0 off)",
+            "{process: <built-in plugin id (engine.plugins)> | normalize | reverse | invert | gain | duplicate | time_stretch | pitch_shift | varispeed | speed_ramp | signal_generator, params?: {..}, clips?, tracks?, start?, end?} — signal_generator fills start..end (default: the selection) with a new clip on each audio track in `tracks` (default: the selected tracks); normalize takes mode (0 peak, 1 true peak, 2 RMS, 3 loudness), target_db, ceiling_db (true peak, for RMS and loudness) and together (1: one gain for all clips); gain takes db, hold (1: not over full scale) and invert; dc_offset_removal takes method (0 the one that suits, 1 subtract the mean, 2 high-pass), cutoff and slope (1..4 times 6 dB); time_stretch takes ratio, method (1 rhythmic, 2 monophonic, 3 polyphonic) and semitones; signal_generator takes waveform (0 sine, 1 square, 2 saw, 3 triangle, 4 white, 5 pink, 6 sweep, 7 pulses, 8 brown), freq, end_freq, rate, level, rms, fade_ms, channel (0 all, 1 left, 2 right), opposite, and seconds without a selection; speed_ramp takes change (0 slow down, 1 speed up), selection (0 fit to, 1 extend) and fades (1 on, 0 off)",
             has_selection,
             process
         ),
@@ -82,6 +85,10 @@ fn process(e: &mut Engine, p: &Value) -> Result<Value> {
         if !r.is_empty() {
             return generate(e, p, &name, &params, r);
         }
+        if let Some(seconds) = Params(&params).given("seconds") {
+            let frames = e.session().sample_rate.samples(f64::from(seconds.clamp(0.01, 3600.0)));
+            return generate(e, p, &name, &params, Range::new(r.start, r.start + frames));
+        }
     }
     let ids = clip_ids_param(e, p);
     if ids.is_empty() {
@@ -89,12 +96,15 @@ fn process(e: &mut Engine, p: &Value) -> Result<Value> {
     }
     let sr = e.session().sample_rate;
     let ratio = f64::from(get("ratio", 1.0).clamp(0.25, 4.0));
+    let own = Params(&params);
     let semitones = get("semitones", 0.0).clamp(-24.0, 24.0);
     let to = (sr.as_f64() / f64::from(get("speed", 1.0).clamp(0.25, 4.0))).round().max(1.0) as u32;
     let change = if get("change", 0.0) >= 0.5 { SpeedRampChange::SpeedUp } else { SpeedRampChange::SlowDown };
     let selection = if get("selection", 0.0) >= 0.5 { SpeedRampSelection::Extend } else { SpeedRampSelection::FitTo };
     let fades = get("fades", 1.0) >= 0.5;
-    let most = frame_limit(&name, ratio, semitones, sr.as_f64(), to, selection);
+    // A higher pitch is made from a longer sound first.
+    let longer = if name == "time_stretch" { ratio * 2f64.powf(f64::from(semitones.max(0.0)) / 12.0) } else { ratio };
+    let most = frame_limit(&name, longer, semitones, sr.as_f64(), to, selection);
     // Each clip once: a clip listed again would otherwise process the result of its first pass
     // (an expanding process compounding its length every time).
     let mut seen = std::collections::HashSet::new();
@@ -124,41 +134,20 @@ fn process(e: &mut Engine, p: &Value) -> Result<Value> {
     // Invert and Duplicate are phase/copy operations. The clip's gain stays a clip gain, the same
     // way its fades stay editable. Other processes bake it into a new file at unity gain.
     let keeps_gain = matches!(name.as_str(), "invert" | "duplicate");
+    let gains = if name == "normalize" { normalize_gains(e, &ids, own)? } else { Vec::new() };
     let mut done = 0;
     for id in ids {
         let Some((track, clip)) = e.session().find_clip(id).map(|(t, c)| (t, c.clone())) else { continue };
         if !clip.is_audio() {
             continue;
         }
-        // Render a copy without the clip's fades so they stay editable, and not muted: a muted
-        // clip stays muted, but its audio must not become silence.
         let around = handles(e, &clip, &name);
-        let mut tmp = e.session().clone();
-        let mut rendered = clip.range();
-        if let Some(c) = tmp.find_clip_mut(id) {
-            lengthen(c, around);
-            rendered = c.range();
-            c.muted = false;
-            c.fade_in = Default::default();
-            c.fade_out = Default::default();
-            if keeps_gain {
-                c.gain_db = 0.0;
-                c.gain_env.clear();
-            }
-        }
-        // The clip keeps its effects as well, so they must not be in its new audio too.
-        tmp.edit.set_flag(&format!("clip_fx.bypass.{}", id.0), true);
-        let render_session = if let Some(pl) = tmp.track_mut(track).and_then(|t| t.playlist_mut()) {
-            pl.clips.retain(|c| c.id == id);
-            &tmp
-        } else {
-            e.session()
-        };
-        let mut audio = crate::io::render_track_checked(render_session, track, rendered, &clip.name, orion_mix::render_clips)?;
+        let mut audio = own_sound(e.session(), track, &clip, around, keeps_gain)?;
         let srf = sr.as_f64() as f32;
         let out: Vec<Vec<f32>> = match name.as_str() {
             "normalize" => {
-                normalize_clip(&mut audio, get("target_db", -0.1), around);
+                let gain = gains.iter().find(|(clip, _)| *clip == id).map_or(0.0, |(_, g)| *g);
+                orion_dsp::offline::gain(&mut audio, gain);
                 audio
             }
             "reverse" => {
@@ -170,11 +159,15 @@ fn process(e: &mut Engine, p: &Value) -> Result<Value> {
                 audio
             }
             "gain" if orion_dsp::plugin_info("gain").is_none() || params.iter().any(|(k, _)| k == "db") => {
-                orion_dsp::offline::gain(&mut audio, get("db", 0.0));
+                plain_gain(&mut audio, own);
+                audio
+            }
+            "dc_offset_removal" if own.given("method").is_some() => {
+                shape::remove_dc(&mut audio, srf, own, around.map(|n| usize::try_from(n).unwrap_or(0)));
                 audio
             }
             "duplicate" => audio,
-            "time_stretch" => orion_dsp::offline::time_stretch(&audio, ratio, srf),
+            "time_stretch" => shape::stretch(&audio, srf, ratio, own),
             "pitch_shift" => orion_dsp::offline::pitch_shift(&audio, semitones, srf),
             "varispeed" => orion_dsp::offline::resample(&audio, sr.hz(), to),
             "speed_ramp" => orion_dsp::offline::speed_ramp(&audio, change, selection, fades),
@@ -212,18 +205,118 @@ fn handles(e: &Engine, clip: &Clip, process: &str) -> [i64; 2] {
     [most.min(offset).min(clip.start).max(0), most.min(after).max(0)]
 }
 
-/// Brings the clip's own peak to `target_db`; the handles at the ends of `audio` follow, whatever their peaks are.
-fn normalize_clip(audio: &mut [Vec<f32>], target_db: f32, [before, after]: [i64; 2]) {
-    if [before, after] == [0; 2] {
-        orion_dsp::offline::normalize(audio, target_db, false);
-        return;
+/// The sound of `clip` with its gain in it, on its own and as the track's fader gets it, `around` lengthening it. A copy
+/// without the clip's fades, so that they stay editable, and not muted: a muted clip stays muted, but its audio must not
+/// become silence.
+fn own_sound(s: &Session, track: TrackId, clip: &Clip, around: [i64; 2], keeps_gain: bool) -> Result<Vec<Vec<f32>>> {
+    let mut tmp = s.clone();
+    let mut rendered = clip.range();
+    if let Some(c) = tmp.find_clip_mut(clip.id) {
+        lengthen(c, around);
+        rendered = c.range();
+        c.muted = false;
+        c.fade_in = Default::default();
+        c.fade_out = Default::default();
+        if keeps_gain {
+            c.gain_db = 0.0;
+            c.gain_env.clear();
+        }
     }
-    let [before, after] = [before, after].map(|n| usize::try_from(n).unwrap_or(0));
-    let own = audio.iter().flat_map(|c| c.get(before..c.len().saturating_sub(after)).unwrap_or_default());
-    let peak = own.fold(0.0f32, |p, v| p.max(v.abs()));
-    if peak > 0.0 {
-        orion_dsp::offline::gain(audio, target_db - 20.0 * peak.log10());
+    // The clip keeps its effects as well, so they must not be in its new audio too.
+    tmp.edit.set_flag(&format!("clip_fx.bypass.{}", clip.id.0), true);
+    let alone = tmp.track_mut(track).and_then(|t| t.playlist_mut()).map(|pl| pl.clips.retain(|c| c.id == clip.id)).is_some();
+    crate::io::render_track_checked(if alone { &tmp } else { s }, track, rendered, &clip.name, orion_mix::render_clips)
+}
+
+/// Normalize's gain for each clip. All are measured first: together they get one.
+fn normalize_gains(e: &Engine, ids: &[ClipId], p: Params<'_>) -> Result<Vec<(ClipId, f32)>> {
+    let s = e.session();
+    let rate = s.sample_rate.as_f64() as f32;
+    let mut levels = Vec::new();
+    for id in ids {
+        let Some((track, clip)) = s.find_clip(*id).filter(|(_, c)| c.is_audio()) else { continue };
+        levels.push((*id, shape::level(&own_sound(s, track, clip, [0; 2], false)?, rate)));
     }
+    let (ids, levels): (Vec<_>, Vec<_>) = levels.into_iter().unzip();
+    Ok(ids.into_iter().zip(shape::normalize_gains(&levels, p)).collect())
+}
+
+/// Gain's own parameters: how much, whether it stops at full scale, and the polarity.
+fn plain_gain(audio: &mut [Vec<f32>], p: Params<'_>) {
+    let db = shape::plain_gain(p.get("db", 0.0), orion_dsp::offline::peak_db(audio), p.get("hold", 0.0) >= 0.5);
+    orion_dsp::offline::gain(audio, db);
+    if p.get("invert", 0.0) >= 0.5 {
+        orion_dsp::offline::invert(audio);
+    }
+}
+
+/// A clip as the AudioSuite windows show it: how loud it is, and its outline.
+#[derive(Debug, Clone)]
+pub struct Measured {
+    pub clip: ClipId,
+    pub name: String,
+    pub seconds: f64,
+    pub level: shape::Level,
+    /// The lowest and the highest sample of each of [`OUTLINE`] parts, all channels together.
+    pub outline: Vec<[f32; 2]>,
+}
+
+/// How many parts [`Measured::outline`] has.
+pub const OUTLINE: usize = 480;
+
+/// Measures `clip` with its gain in it. It reads all of the clip: not for the interface's own thread.
+pub fn measure(s: &Session, clip: ClipId) -> Result<Measured> {
+    const CMD: &str = "audiosuite.measure";
+    let (track, c) = s.find_clip(clip).filter(|(_, c)| c.is_audio()).ok_or_else(|| bad(CMD, "select audio clips first"))?;
+    crate::io::refuse_missing_clip(s, CMD, c)?;
+    let audio = own_sound(s, track, c, [0; 2], false)?;
+    let frames = audio.iter().map(Vec::len).max().unwrap_or(0);
+    let part = |n: usize| n * frames / OUTLINE;
+    let outline = (0..OUTLINE)
+        .map(|n| {
+            let (from, to) = (part(n), part(n + 1).max(part(n) + 1));
+            let all = audio.iter().flat_map(|c| c.get(from.min(c.len())..to.min(c.len())).unwrap_or_default());
+            all.fold([0.0f32; 2], |[low, high], v| [low.min(*v), high.max(*v)])
+        })
+        .collect();
+    let rate = s.sample_rate.as_f64();
+    Ok(Measured { clip, name: c.name.clone(), seconds: frames as f64 / rate, level: shape::level(&audio, rate as f32), outline })
+}
+
+/// The longest that [`listen`] makes, in seconds of the clip.
+const HEARD: f64 = 30.0;
+
+/// What `process` with `params` makes of `clip`, or of nothing for the Signal Generator, to be heard before it is rendered:
+/// the start of it. Not for the interface's own thread.
+pub fn listen(s: &Session, clip: Option<ClipId>, process: &str, params: &[(String, f32)]) -> Result<Vec<Vec<f32>>> {
+    const CMD: &str = "audiosuite.process";
+    let rate = s.sample_rate.as_f64();
+    let p = Params(params);
+    if process == "signal_generator" {
+        let seconds = if p.get("waveform", 0.0).round() == shape::SWEEP { 6.0 } else { 3.0 };
+        return Ok(shape::signal(params, rate as f32, (rate * seconds) as usize, 2));
+    }
+    let clip = clip.ok_or_else(|| bad(CMD, "select audio clips first"))?;
+    let (track, c) = s.find_clip(clip).filter(|(_, c)| c.is_audio()).ok_or_else(|| bad(CMD, "select audio clips first"))?;
+    crate::io::refuse_missing_clip(s, CMD, c)?;
+    let gain = (process == "normalize").then(|| own_sound(s, track, c, [0; 2], false)).transpose()?;
+    let gain = gain.map(|all| shape::normalize_gains(&[shape::level(&all, rate as f32)], p));
+    let mut part = c.clone();
+    part.length = part.length.min((rate * HEARD) as i64);
+    let mut only = s.clone();
+    if let Some(c) = only.find_clip_mut(clip) {
+        c.length = part.length;
+    }
+    let mut audio = own_sound(&only, track, &part, [0; 2], false)?;
+    match process {
+        "normalize" => orion_dsp::offline::gain(&mut audio, gain.and_then(|g| g.first().copied()).unwrap_or(0.0)),
+        "gain" => plain_gain(&mut audio, p),
+        "dc_offset_removal" => shape::remove_dc(&mut audio, rate as f32, p, [0; 2]),
+        "time_stretch" => audio = shape::stretch(&audio, rate as f32, f64::from(p.get("ratio", 1.0).clamp(0.25, 4.0)), p),
+        "original" => {}
+        _ => return Err(bad(CMD, format!("`{process}` can't be heard first"))),
+    }
+    Ok(audio)
 }
 
 /// Lengthens `clip` by its handles. What it has at times of its own stays where it was.
@@ -298,7 +391,11 @@ fn generate(e: &mut Engine, p: &Value, name: &str, params: &[(String, f32)], r: 
         let frames = usize::try_from(r.len()).unwrap_or(0).min(crate::io::render_limit(channels));
         let clip_name = format!("{}-{}", t.name, short(name));
         let mut audio = vec![vec![0.0; frames]; channels];
-        apply(name, params, &mut audio, sr.as_f64() as f32)?;
+        if name == "signal_generator" && Params(params).given("fade_ms").is_some() {
+            audio = shape::signal(params, sr.as_f64() as f32, frames, channels);
+        } else {
+            apply(name, params, &mut audio, sr.as_f64() as f32)?;
+        }
         let folder = crate::io::RenderFolder::for_session(e);
         let s = e.session_mut();
         let src = crate::io::add_rendered(s, folder.as_ref(), &clip_name, AudioBuffer { sample_rate: sr.hz(), channels: audio });
@@ -332,7 +429,7 @@ fn short(n: &str) -> String {
 mod tests {
     use super::*;
     use craft_audio::AudioBuffer;
-    use orion_model::{ChannelFormat, Session, TrackKind};
+    use orion_model::{ChannelFormat, TrackKind};
 
     fn gained_clip() -> (crate::Engine, orion_model::ClipId) {
         let mut s = Session::default();

@@ -454,7 +454,7 @@ pub fn tree() -> Vec<MenuNode> {
     roots
 }
 
-/// The observed catalog ends at Inserts F-J: the sections for the slots after it follow that item, in each menu that
+/// The observed catalog ends at Inserts 6-10: the sections for the slots after it follow that item, in each menu that
 /// lists the sections.
 fn add_insert_sections(roots: &mut [MenuNode]) {
     for (menu, submenu) in [("Track", "Track > Bypass Inserts")] {

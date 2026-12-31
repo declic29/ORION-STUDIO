@@ -57,9 +57,27 @@ pub(super) fn content_end(app: &SoundApp, ctx: &egui::Context) -> Samples {
     end
 }
 
-/// Universe: the whole session in miniature; the box is the visible area (drag or click to move).
+/// Where the session is drawn: over the timeline, as wide as it, and not over the lists at its sides.
+fn place(whole: Rect, [left, _, right, _]: [f32; 4]) -> Rect {
+    let whole = whole.shrink2(vec2(8.0, 6.0));
+    let (left, right) = (left.max(whole.min.x), right.min(whole.max.x));
+    if right - left < 80.0 { whole } else { Rect::from_min_max(pos2(left, whole.min.y), pos2(right, whole.max.y)) }
+}
+
+/// Universe: the whole session in miniature; the box is the visible area (drag or click to move), and what is outside it is
+/// dimmed.
 pub(super) fn universe(app: &mut SoundApp, ui: &mut Ui) {
-    let r = ui.max_rect().shrink2(vec2(8.0, 4.0));
+    let t = Tokens::current();
+    let area = place(ui.max_rect(), app.edit_layout.timeline);
+    ui.painter().rect_filled(area, 4.0, t.counter_bg);
+    ui.painter().rect_stroke(area, 4.0, Stroke::new(1.0, t.border_light), StrokeKind::Inside);
+    if area.min.x - ui.max_rect().min.x > 90.0 {
+        let at = pos2(area.min.x - 8.0, area.center().y);
+        ui.painter().text(at, egui::Align2::RIGHT_CENTER, crate::localization::text("Universe"), crate::theme::regular(11.0), t.text_dim);
+    }
+    // Nothing goes past its frame, at its ends either.
+    let r = area.shrink2(vec2(5.0, 5.0));
+    let painter = ui.painter().with_clip_rect(area.shrink(1.0).intersect(ui.clip_rect()));
     let key = egui::Id::unique("universe_runs");
     let revision = app.engine.revision;
     let runs = match ui.ctx().memory(|m| m.data.get_temp::<UniverseRuns>(key)).filter(|u| u.revision == revision && u.area == r) {
@@ -71,7 +89,7 @@ pub(super) fn universe(app: &mut SoundApp, ui: &mut Ui) {
         }
     };
     for &(rect, color) in runs.iter() {
-        ui.painter().rect_filled(rect, 0.0, color);
+        painter.rect_filled(rect, 0.0, color);
     }
     let end = content_end(app, ui.ctx());
     let s = app.engine.session();
@@ -79,15 +97,21 @@ pub(super) fn universe(app: &mut SoundApp, ui: &mut Ui) {
     let vis0 = s.edit.zoom.scroll as f32 / total;
     let tlw = app.edit_layout.timeline[2] - app.edit_layout.timeline[0];
     let vis1 = vis0 + (f64::from(tlw.max(100.0)) * s.edit.zoom.samples_per_px) as f32 / total;
-    let vr = Rect::from_min_max(pos2(r.min.x + vis0 * r.width(), r.min.y - 2.0), pos2(r.min.x + vis1.min(1.0) * r.width(), r.max.y + 2.0));
-    ui.painter().rect_stroke(vr, 2.0, Stroke::new(1.5, Tokens::current().universe_view), StrokeKind::Outside);
+    let x_of = |part: f32| r.min.x + part.clamp(0.0, 1.0) * r.width();
+    let vr = Rect::from_x_y_ranges(x_of(vis0)..=x_of(vis1).max(x_of(vis0) + 3.0), r.y_range());
+    for rest in [r.with_max_x(vr.min.x), r.with_min_x(vr.max.x)] {
+        if rest.width() > 0.0 {
+            painter.rect_filled(rest, 0.0, t.counter_bg.gamma_multiply(0.6));
+        }
+    }
+    painter.rect_stroke(vr, 2.0, Stroke::new(1.5, t.universe_view), StrokeKind::Outside);
     if app.is_playing() {
         let x = r.min.x + app.position() as f32 / total * r.width();
         let line = [pos2(x, r.min.y), pos2(x, r.max.y)];
         // The Universe paints clips in their raw track colours, some as light as the neutral playback line: a dark
         // edge on each side keeps it readable over all of them.
-        ui.painter().line_segment(line, Stroke::new(3.0, Color32::from_black_alpha(160)));
-        ui.painter().line_segment(line, Stroke::new(1.0, playhead_colour(&Tokens::current(), app.engine.transport.recording)));
+        painter.line_segment(line, Stroke::new(3.0, Color32::from_black_alpha(160)));
+        painter.line_segment(line, Stroke::new(1.0, playhead_colour(&t, app.engine.transport.recording)));
     }
     let resp = ui.interact(r, ui.scope_id().with("universe"), Sense::click_and_drag());
     if let Some(p) = resp.interact_pointer_pos()
@@ -128,6 +152,14 @@ mod universe_tests {
                 (Rect::from_min_max(pos2(x0, r.min.y + 0.5), pos2(x1, r.max.y - 0.5)), rgb(c.color.unwrap_or(t.color)))
             })
             .collect()
+    }
+
+    #[test]
+    fn it_is_over_the_timeline_and_no_wider() {
+        let whole = Rect::from_min_size(pos2(0.0, 100.0), vec2(1900.0, 64.0));
+        assert_eq!(place(whole, [383.0, 280.0, 1580.0, 900.0]).x_range(), egui::Rangef::new(383.0, 1580.0));
+        assert_eq!(place(whole, [383.0, 280.0, 2400.0, 900.0]).max.x, 1892.0);
+        assert_eq!(place(whole, [0.0; 4]).x_range(), egui::Rangef::new(8.0, 1892.0), "before there is a timeline");
     }
 
     #[test]

@@ -118,7 +118,7 @@ fn an_insert_menu_searches_as_soon_as_it_opens() {
     let reverbs = built_in(false, "reverb");
     assert!(reverbs.len() >= 2, "the test needs two built-in reverbs");
     let mut h = harness(vox());
-    open_quick(&mut h, "Insert A for Vox");
+    open_quick(&mut h, "Insert 1 for Vox");
     type_text(&mut h, "reverb");
     assert!(h.query_by_label(reverbs[0].name).is_some(), "typing went to the search");
     assert!(h.query_by_label_contains("Dynamics").is_none(), "the matches replace the categories");
@@ -139,12 +139,12 @@ fn an_insert_menu_searches_as_soon_as_it_opens() {
 #[test]
 fn a_menu_opens_with_an_empty_search() {
     let mut h = harness(vox());
-    open_quick(&mut h, "Insert B for Vox");
+    open_quick(&mut h, "Insert 2 for Vox");
     type_text(&mut h, "reverb");
     press(&mut h, Key::Escape);
     assert!(h.query_by_label(built_in(false, "reverb")[0].name).is_none(), "Escape closes the menu");
 
-    open_quick(&mut h, "Insert B for Vox");
+    open_quick(&mut h, "Insert 2 for Vox");
     let category = format!("{:?}", orion_dsp::plugins().iter().find(|p| !p.is_instrument).unwrap().category);
     assert!(h.query_by_label_contains(&category).is_some(), "the old search is gone, so the categories show");
     type_text(&mut h, "zzzz");
@@ -162,7 +162,7 @@ fn picks_without_the_search_still_close_the_menu() {
     let category = format!("{:?}", first.category);
     let mut h = harness(vox());
     for (plugin, click) in [(first, egui::PointerButton::Secondary), (other, egui::PointerButton::Secondary)] {
-        h.get_by_label("Insert C for Vox").click_button(click);
+        h.get_by_label("Insert 3 for Vox").click_button(click);
         h.run_steps(3);
         h.get_by_label(&category).hover();
         h.run_steps(3);
@@ -176,7 +176,7 @@ fn picks_without_the_search_still_close_the_menu() {
     h.run_steps(2);
 
     for (item, bypassed) in [("Bypass", Some(true)), ("no insert", None)] {
-        h.get_by_label("Insert C for Vox").click_secondary();
+        h.get_by_label("Insert 3 for Vox").click_secondary();
         h.run_steps(3);
         h.get_by_label(item).click();
         h.run_steps(3);
@@ -221,7 +221,7 @@ fn an_insert_search_on_an_instrument_track_picks_one_row() {
     let mut engine = orion_engine::Engine::default();
     engine.execute("track.new", &json!({"kind": "instrument", "name": "Keys"})).unwrap();
     let mut h = harness(engine);
-    open_quick(&mut h, "Insert A for Keys");
+    open_quick(&mut h, "Insert 1 for Keys");
     type_text(&mut h, query);
     assert!(h.query_by_label(&rows[hosted_instrument].label).is_some(), "the hosted instrument row is drawn");
     assert!(h.query_by_label(&rows[first_effect].label).is_some(), "the first effect row is drawn");
@@ -247,7 +247,7 @@ fn a_favorite_effect_leads_a_mixed_insert_search() {
     engine.execute("track.new", &json!({"kind": "instrument", "name": "Keys"})).unwrap();
     engine.execute("plugins.set_favorite", &json!({"plugin": gain, "value": true})).unwrap();
     let mut h = harness(engine);
-    open_quick(&mut h, "Insert A for Keys");
+    open_quick(&mut h, "Insert 1 for Keys");
     type_text(&mut h, "orion-studio tests");
     press(&mut h, Key::Enter);
     let track = &h.state().engine.session().tracks[0];
@@ -271,7 +271,7 @@ fn a_search_with_no_effect_matches_still_moves_the_highlight() {
     let mut engine = orion_engine::Engine::default();
     engine.execute("track.new", &json!({"kind": "instrument", "name": "Keys"})).unwrap();
     let mut h = harness(engine);
-    open_quick(&mut h, "Insert A for Keys");
+    open_quick(&mut h, "Insert 1 for Keys");
     type_text(&mut h, query);
     assert!(h.query_by_label(&rows[0].label).is_some(), "the first instrument row is drawn");
     assert!(h.query_by_label(&rows[1].label).is_some(), "the second instrument row is drawn");
@@ -294,7 +294,7 @@ fn send_and_output_menus_search_buses_as_soon_as_they_open() {
     let mut h = harness(engine);
     let bus = |h: &Harness<SoundApp>, name: &str| h.state().engine.session().busses.iter().find(|b| b.name == name).unwrap().id;
 
-    open(&mut h, "c, Send C for Vox");
+    open(&mut h, "Send 3 for Vox");
     type_text(&mut h, "del");
     assert!(h.query_by_label("Verb").is_none());
     press(&mut h, Key::Enter);
@@ -378,7 +378,7 @@ fn scripted_keys_reach_the_search_with_the_window_in_the_background() {
     let plates = built_in(false, "plate");
     let mut h = harness(vox());
     h.input_mut().focused = false;
-    open_quick(&mut h, "Insert A for Vox");
+    open_quick(&mut h, "Insert 1 for Vox");
     type_text(&mut h, "plate");
     press(&mut h, Key::Enter);
     let insert = h.state().engine.session().tracks[0].mixer.inserts[0].clone().expect("Enter works without window focus, as typing does");

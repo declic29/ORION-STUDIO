@@ -298,9 +298,9 @@ fn copy_to_send_rejects_an_invalid_send_slot() {
         let r = e.execute("automation.copy_to_send", &bad_params);
         assert!(r.is_err(), "{bad_params} accepted: {r:?}");
         assert_eq!(e.undo_history().len(), history, "{bad_params} pushed an undo step");
-        assert_eq!(lanes(&e), before, "{bad_params} edited Send A");
+        assert_eq!(lanes(&e), before, "{bad_params} edited Send 1");
     }
-    // No `send` (the menu item's call) still means Send A.
+    // No `send` (the menu item's call) still means Send 1.
     e.execute("automation.copy_to_send", &json!({"track": "Snare"})).unwrap();
     assert_eq!(lanes(&e), before + 1);
     // A valid slot still copies.
@@ -762,7 +762,7 @@ fn a_send_targets_an_output_path() {
     e.execute("setup.io", &json!({"action": "create_output", "name": "Out 9-10", "first_channel": 8})).unwrap();
     let r = e.execute("mix.send", &json!({"track": "Vox", "slot": 0, "output": "out 9-10", "level_db": -6.0})).unwrap();
     assert_eq!(r["slot"], 0);
-    let send = sends(&e)[0].clone().expect("send A");
+    let send = sends(&e)[0].clone().expect("send 1");
     assert_eq!(send.target, Route::Hardware("Out 9-10".into()));
     assert_eq!(send.level_db, -6.0);
     assert!(e.session().busses.is_empty(), "no bus is made for an output");
@@ -1925,7 +1925,7 @@ fn each_group_attribute_links_only_when_the_group_has_it() {
     }
 }
 
-/// Six vocals with the same plugin in insert A: one key change reaches every one of them, but
+/// Six vocals with the same plugin in insert 1: one key change reaches every one of them, but
 /// never a different plugin or an empty slot, and the reply counts those skips.
 #[test]
 fn linked_plugin_controls_reach_only_the_same_plugin_in_the_same_slot() {
@@ -2077,7 +2077,7 @@ fn relative_links_keep_offsets_clamp_and_stay_in_their_slot() {
     let b = e.session().track_by_name("B").unwrap().id;
     let tb = e.session_mut().track_mut(b).unwrap();
     tb.mixer.pan[0] = 0.8;
-    // B's send A sits 5 dB above A's (-10) and left of it (A's is centred).
+    // B's send 1 sits 5 dB above A's (-10) and left of it (A's is centred).
     let sb = tb.mixer.sends[0].as_mut().unwrap();
     sb.level_db = -5.0;
     sb.pan = -0.5;
@@ -2096,13 +2096,13 @@ fn relative_links_keep_offsets_clamp_and_stay_in_their_slot() {
     assert_eq!((send_b(&e).level_db, send_b(&e).pan), (-144.0, -1.0), "a send stops at silence and at the left end");
     for name in ["A", "B"] {
         let other = track(&e, name).mixer.sends[1].clone().unwrap();
-        assert_eq!((other.level_db, other.pan), (-10.0, 0.0), "send B of {name} is not linked");
+        assert_eq!((other.level_db, other.pan), (-10.0, 0.0), "send 2 of {name} is not linked");
     }
 
     let mut e = linked_pair(&["insert_a_controls"]);
     e.execute("mix.insert_param", &json!({"track": "A", "slot": 0, "param": "gain", "value": -6.0})).unwrap();
     assert_eq!(track(&e, "B").mixer.inserts[0].as_ref().unwrap().params["gain"], -6.0);
-    assert_eq!(track(&e, "B").mixer.inserts[1].as_ref().unwrap().params["gain"], 0.0, "insert B of B is not linked");
+    assert_eq!(track(&e, "B").mixer.inserts[1].as_ref().unwrap().params["gain"], 0.0, "insert 2 of B is not linked");
 }
 
 /// A save that replaced a preset in place and stopped halfway (the app quit mid-write) leaves the

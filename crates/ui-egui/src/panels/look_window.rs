@@ -76,7 +76,11 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
         .default_size(vec2(700.0, 540.0))
         .min_size(vec2(520.0, 380.0))
         .resizable(true)
-        .show(ctx, |ui| body(app, ui));
+        .collapsible(false)
+        .show(ctx, |ui| {
+            crate::form::dress(ui);
+            body(app, ui);
+        });
     crate::panels::escape_window(ctx, &shown, &mut open);
     app.extra.show_ui_customization = open;
 }

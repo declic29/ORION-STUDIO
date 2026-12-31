@@ -16,8 +16,8 @@ pub struct InsertSection {
 }
 
 const ALL: [InsertSection; 5] = [
-    InsertSection { id: "inserts_ae", label: "Inserts A-E", first: 0 },
-    InsertSection { id: "inserts_fj", label: "Inserts F-J", first: 5 },
+    InsertSection { id: "inserts_ae", label: "Inserts 1-5", first: 0 },
+    InsertSection { id: "inserts_fj", label: "Inserts 6-10", first: 5 },
     InsertSection { id: "inserts_ko", label: "Inserts K-O", first: 10 },
     InsertSection { id: "inserts_pt", label: "Inserts P-T", first: 15 },
     InsertSection { id: "inserts_uy", label: "Inserts U-Y", first: 20 },

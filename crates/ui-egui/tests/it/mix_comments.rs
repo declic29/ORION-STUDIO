@@ -255,7 +255,7 @@ fn the_comments_box_follows_the_volume_readout_in_focus_order() {
     let at_readout = order.iter().position(|(_, r)| *r == readout).expect("the volume readout has a node");
     let comments = at("Comments for Kick");
     assert!(at("Output for Kick") < at("Kick level") && at("Kick level") < at_readout && at_readout < comments, "{order:?}");
-    assert!(comments < at("Preamp of Keys") && at("Preamp of Keys") < at("Insert A for Keys"), "the next strip comes after: {order:?}");
+    assert!(comments < at("Preamp of Keys") && at("Preamp of Keys") < at("Insert 1 for Keys"), "the next strip comes after: {order:?}");
 
     let comments_rect = rect_of(&h, "Comments for Kick");
     h.get_by_label("Comments for Kick").focus();
@@ -278,14 +278,14 @@ fn tab_reveals_the_box_for_a_long_mix_comment_without_horizontal_scroll() {
     let size = vec2(1000.0, 600.0);
     let mut h = super::mix_scrolling::mix(size, 14);
     let track = "Channel 8";
-    let anchor = "Insert A for Channel 8";
+    let anchor = "Insert 1 for Channel 8";
     let comments = "Comments for Channel 8";
     let id = h.state().engine.session().tracks.iter().find(|t| t.name == track).unwrap().id.0;
     let text: String = (1..=20).map(|n| format!("line {n}\n")).collect();
     h.state_mut().run("track.comments", json!({"track": id, "comments": text})).unwrap();
     h.run_steps(4);
 
-    let first = rect_of(&h, "Insert A for Channel 1").center();
+    let first = rect_of(&h, "Insert 1 for Channel 1").center();
     let unscrolled_x = rect_of(&h, anchor).center().x;
     super::mix_scrolling::wheel(&mut h, first, vec2(-350.0, 0.0));
     let scrolled = rect_of(&h, anchor);

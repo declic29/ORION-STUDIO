@@ -100,22 +100,22 @@ fn a_click_shows_the_plugin_in_the_one_reusable_window() {
     // tallest. An equalizer shows its own wide view instead of a list.
     let big = orion_dsp::plugins().iter().filter(|p| !p.is_instrument && p.view().is_none()).max_by_key(|p| p.params.len()).unwrap().id;
     h.state_mut().engine.execute("mix.insert", &json!({"track": "Gtr", "slot": 0, "plugin": big})).unwrap();
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     assert_eq!(open(&h), vec![(vox, 0)]);
     let default = window_rect(&h, vox, 0);
     drag_window(&mut h, vox, 0, vec2(-300.0, 150.0));
     let first = window_rect(&h, vox, 0);
     assert!(first.min.x < default.min.x - 100.0, "the drag moved the window: {default:?} → {first:?}");
-    click(&mut h, "Insert B for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 2 for Vox", Modifiers::NONE);
     assert_eq!(open(&h), vec![(vox, 1)], "the window shows B instead of A");
-    click(&mut h, "Insert A for Gtr", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::NONE);
     assert_eq!(open(&h), vec![(gtr, 0)], "and then Gtr's A");
     let now = window_rect(&h, gtr, 0);
     assert!((now.min - first.min).length() < 1.0, "the window stays where it was moved to: {first:?} → {now:?}");
     assert!(now.height() > first.height(), "at the new plugin's own size: {first:?} → {now:?}");
-    let t = title(&h, "Gtr · Insert A").expect("the title names the track and slot");
+    let t = title(&h, "Gtr · Insert slot").expect("the title names the track and slot");
     assert!(t.contains("reusable"), "{t}");
-    click(&mut h, "Insert B for Gtr", Modifiers::NONE);
+    click(&mut h, "Insert 2 for Gtr", Modifiers::NONE);
     let small = window_rect(&h, gtr, 1);
     assert!(small.height() < now.height(), "and a smaller plugin's window is smaller again: {now:?} → {small:?}");
 }
@@ -124,11 +124,11 @@ fn a_click_shows_the_plugin_in_the_one_reusable_window() {
 #[test]
 fn a_second_click_on_the_shown_insert_closes_it() {
     let mut h = harness();
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
-    assert!(h.get_by_label("Keep this window, Vox · Insert A").is_focused(), "focus moved into the window");
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
+    assert!(h.get_by_label("Keep this window, Vox · Insert slot").is_focused(), "focus moved into the window");
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     assert!(open(&h).is_empty());
-    assert!(h.get_by_label("Insert A for Vox").is_focused(), "focus went back to the insert");
+    assert!(h.get_by_label("Insert 1 for Vox").is_focused(), "focus went back to the insert");
 }
 
 /// Shift-click opens a kept window, which later plain clicks leave alone.
@@ -136,16 +136,16 @@ fn a_second_click_on_the_shown_insert_closes_it() {
 fn shift_click_keeps_an_extra_window() {
     let mut h = harness();
     let (vox, gtr) = (track(&h, "Vox"), track(&h, "Gtr"));
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
-    click(&mut h, "Insert B for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
+    click(&mut h, "Insert 2 for Vox", Modifiers::NONE);
     let mut windows = open(&h);
     windows.sort_by_key(|w| (w.0.0, w.1));
     let mut want = vec![(gtr, 0), (vox, 1)];
     want.sort_by_key(|w| (w.0.0, w.1));
     assert_eq!(windows, want, "Gtr's kept window stayed while the reusable one moved to Vox B");
-    assert!(title(&h, "Gtr · Insert A").unwrap().contains("kept"));
-    click(&mut h, "Insert A for Gtr", Modifiers::NONE);
+    assert!(title(&h, "Gtr · Insert slot").unwrap().contains("kept"));
+    click(&mut h, "Insert 1 for Gtr", Modifiers::NONE);
     assert!(open(&h).contains(&(gtr, 0)), "a plain click doesn't close a kept window");
 }
 
@@ -154,17 +154,17 @@ fn shift_click_keeps_an_extra_window() {
 fn clicking_a_kept_insert_brings_its_window_forward() {
     let mut h = harness();
     let (vox, gtr) = (track(&h, "Vox"), track(&h, "Gtr"));
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     let above = |h: &Harness<SoundApp>, a: egui::Id, b: egui::Id| {
         let s = stack(h);
         s.iter().position(|l| *l == a) > s.iter().position(|l| *l == b)
     };
     assert!(above(&h, window_id(vox, 0), window_id(gtr, 0)), "the newer window is in front");
-    click(&mut h, "Insert A for Gtr", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::NONE);
     assert_eq!(open(&h).len(), 2, "nothing was replaced or closed");
     assert!(above(&h, window_id(gtr, 0), window_id(vox, 0)), "the kept window came to the front");
-    assert!(h.get_by_label("Keep this window, Gtr · Insert A").is_focused());
+    assert!(h.get_by_label("Keep this window, Gtr · Insert slot").is_focused());
 }
 
 /// The toggle in a kept window makes it the reusable one, and the old reusable window kept.
@@ -172,13 +172,13 @@ fn clicking_a_kept_insert_brings_its_window_forward() {
 fn the_keep_toggle_swaps_the_roles() {
     let mut h = harness();
     let (vox, gtr) = (track(&h, "Vox"), track(&h, "Gtr"));
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
-    h.get_by_label("Keep this window, Gtr · Insert A").click();
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
+    h.get_by_label("Keep this window, Gtr · Insert slot").click();
     h.run_steps(4);
-    assert!(title(&h, "Gtr · Insert A").unwrap().contains("reusable"));
-    assert!(title(&h, "Vox · Insert A").unwrap().contains("kept"));
-    click(&mut h, "Insert B for Vox", Modifiers::NONE);
+    assert!(title(&h, "Gtr · Insert slot").unwrap().contains("reusable"));
+    assert!(title(&h, "Vox · Insert slot").unwrap().contains("kept"));
+    click(&mut h, "Insert 2 for Vox", Modifiers::NONE);
     let windows = open(&h);
     assert!(windows.contains(&(vox, 0)) && windows.contains(&(vox, 1)) && !windows.contains(&(gtr, 0)), "{windows:?}");
 }
@@ -203,7 +203,7 @@ fn the_commands_match_the_clicks() {
     assert_eq!(r["windows"].as_array().map(Vec::len), Some(2));
     let r = run(&mut h, "window.plugin_keep", json!({"track": "Vox", "slot": "b", "kept": false})).unwrap();
     assert_eq!(r["window"], "reusable");
-    assert!(title(&h, "Gtr · Insert A").unwrap().contains("kept"), "the window shows the command's change");
+    assert!(title(&h, "Gtr · Insert slot").unwrap().contains("kept"), "the window shows the command's change");
     let r = run(&mut h, "window.plugin_close", json!({"track": "Gtr", "slot": 0})).unwrap();
     assert_eq!(r["closed"], true);
     assert_eq!(open(&h), vec![(vox, 1)]);
@@ -261,21 +261,21 @@ fn a_plugins_own_editor_closes_with_its_window() {
     }
     h.state_mut().set_player(Some(player));
     let is_open = |slot: usize| flags[slot].load(std::sync::atomic::Ordering::Relaxed);
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     h.state().player().unwrap().open_editor(vox, 0).unwrap();
-    click(&mut h, "Insert B for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 2 for Vox", Modifiers::NONE);
     assert!(!is_open(0), "A's editor closed when the reusable window moved on to B");
     h.state().player().unwrap().open_editor(vox, 1).unwrap();
-    click(&mut h, "Insert B for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 2 for Vox", Modifiers::NONE);
     assert!(!is_open(1), "B's editor closed with its window");
     // Hide All Floating Windows closes the windows and the editors that belong to them.
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     h.state().player().unwrap().open_editor(vox, 0).unwrap();
     h.state_mut().run("window.hide_floating", json!({})).unwrap();
     h.run_steps(4);
     assert!(open(&h).is_empty());
     assert!(!is_open(0), "A's editor closed with the hidden windows");
-    assert!(h.get_by_label("Insert A for Vox").is_focused(), "focus went back to the insert");
+    assert!(h.get_by_label("Insert 1 for Vox").is_focused(), "focus went back to the insert");
 }
 
 /// A click that shows a plugin in a window opens its own editor with it, so reopening a closed
@@ -291,18 +291,18 @@ fn showing_a_plugin_window_opens_its_own_editor() {
     }
     h.state_mut().set_player(Some(player));
     let is_open = |slot: usize| flags[slot].load(std::sync::atomic::Ordering::Relaxed);
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     assert!(is_open(0), "the first click opened A's editor");
     // Closing the window closes the editor; the next click opens both again.
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     assert!(!is_open(0) && open(&h).is_empty());
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     assert!(is_open(0), "reopening A opened its editor");
     // The reusable window moving on to B closes A's editor and opens B's.
-    click(&mut h, "Insert B for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 2 for Vox", Modifiers::NONE);
     assert!(!is_open(0) && is_open(1));
     // A kept window opens its editor too.
-    click(&mut h, "Insert A for Vox", Modifiers::SHIFT);
+    click(&mut h, "Insert 1 for Vox", Modifiers::SHIFT);
     assert!(is_open(0), "a kept window opened A's editor");
 }
 
@@ -321,7 +321,7 @@ fn showing_a_plugin_that_refused_its_settings_keeps_them_in_the_next_save() {
     let opened = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     player.set_editor(vox, 0, Box::new(Editor(opened.clone())));
     h.state_mut().set_player(Some(player));
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     assert!(!opened.load(std::sync::atomic::Ordering::Relaxed), "its editor waits for the user");
     click(&mut h, "Open Plugin Editor", Modifiers::NONE);
     assert!(opened.load(std::sync::atomic::Ordering::Relaxed));
@@ -432,16 +432,16 @@ fn replacing_a_window_destroys_its_hidden_editor() {
 #[test]
 fn closing_a_window_returns_focus_to_its_insert() {
     let mut h = harness();
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     h.get_by_label("Close window").click();
     h.run_steps(4);
     assert!(open(&h).is_empty());
-    assert!(h.get_by_label("Insert A for Vox").is_focused(), "the close button gave focus back to the insert");
+    assert!(h.get_by_label("Insert 1 for Vox").is_focused(), "the close button gave focus back to the insert");
 
     // A plugin picked from the insert's menu opens its window from there.
     let first = orion_dsp::plugins().iter().find(|p| !p.is_instrument).unwrap();
     let other = orion_dsp::plugins().iter().find(|p| p.category == first.category && p.id != first.id).unwrap();
-    h.get_by_label("Insert B for Vox").click_secondary();
+    h.get_by_label("Insert 2 for Vox").click_secondary();
     h.run_steps(3);
     h.get_by_label(&format!("{:?}", first.category)).hover();
     h.run_steps(3);
@@ -450,7 +450,7 @@ fn closing_a_window_returns_focus_to_its_insert() {
     assert_eq!(open(&h).len(), 1, "the pick opened the window");
     h.get_by_label("Close window").click();
     h.run_steps(4);
-    assert!(h.get_by_label("Insert B for Vox").is_focused(), "and from the menu too");
+    assert!(h.get_by_label("Insert 2 for Vox").is_focused(), "and from the menu too");
 }
 
 /// Two plugins shown in the reusable window before it is drawn again still open where it stood.
@@ -459,7 +459,7 @@ fn queued_swaps_keep_the_reusable_windows_place() {
     let mut h = harness();
     let gtr = track(&h, "Gtr");
     let vox = track(&h, "Vox");
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     drag_window(&mut h, vox, 0, vec2(-300.0, 150.0));
     let place = window_rect(&h, vox, 0).min;
     for slot in ["b", "a"] {
@@ -477,16 +477,16 @@ fn the_window_that_loses_reuse_is_announced() {
     let mut h = harness();
     // Freeze the app clock: a stalled runner must not let the note expire before it is read.
     h.state_mut().advance_test_clock(std::time::Duration::ZERO);
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
-    h.get_by_label("Keep this window, Gtr · Insert A").click();
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
+    h.get_by_label("Keep this window, Gtr · Insert slot").click();
     h.run_steps(4);
-    let said = h.get_by_label_contains("Vox · Insert A is now a kept window");
+    let said = h.get_by_label_contains("Vox · Insert slot is now a kept window");
     assert_eq!(said.accesskit_node().live(), egui::accesskit::Live::Polite);
     // Gtr keeps itself, then Vox becomes reusable again: the old words no longer hold.
-    h.get_by_label("Keep this window, Gtr · Insert A").click();
+    h.get_by_label("Keep this window, Gtr · Insert slot").click();
     h.run_steps(4);
-    h.get_by_label("Keep this window, Vox · Insert A").click();
+    h.get_by_label("Keep this window, Vox · Insert slot").click();
     h.run_steps(4);
     assert!(h.query_by_label_contains("is now a kept window").is_none(), "no announcement outlives the roles it spoke of");
 }
@@ -497,9 +497,9 @@ fn the_announcement_goes_after_it_has_been_said() {
     let mut h = harness();
     // Freeze the app clock, so only the time the test asks for passes.
     h.state_mut().advance_test_clock(std::time::Duration::ZERO);
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
-    h.get_by_label("Keep this window, Gtr · Insert A").click();
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
+    h.get_by_label("Keep this window, Gtr · Insert slot").click();
     h.run_steps(4);
     assert!(h.query_by_label_contains("is now a kept window").is_some(), "it is said when the roles change");
     h.state_mut().advance_test_clock(std::time::Duration::from_secs(1));
@@ -516,8 +516,8 @@ fn the_announcement_goes_after_it_has_been_said() {
 fn the_controls_in_the_announcement_row_keep_their_ids_and_place() {
     let mut h = harness();
     h.state_mut().advance_test_clock(std::time::Duration::ZERO);
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
     let (vox, gtr) = (track(&h, "Vox"), track(&h, "Gtr"));
     let layout = |h: &Harness<'_, SoundApp>| {
         let controls = ["Bypass", "Presets v"]
@@ -528,20 +528,20 @@ fn the_controls_in_the_announcement_row_keep_their_ids_and_place() {
     };
     let before = layout(&h);
     assert_eq!(before.0.len(), 4, "both windows show Bypass and Presets: {:?}", before.0);
-    h.get_by_label("Keep this window, Gtr · Insert A").click();
+    h.get_by_label("Keep this window, Gtr · Insert slot").click();
     h.run_steps(4);
     assert!(h.query_by_label_contains("is now a kept window").is_some(), "the note is there");
     assert_eq!(layout(&h), before, "the note moved the controls or a window");
     // The note stands in for the toggle's hover text; the two would lie on top of each other.
     let hover_text = "A kept window stays open";
-    h.get_by_label("Keep this window, Gtr · Insert A").hover();
+    h.get_by_label("Keep this window, Gtr · Insert slot").hover();
     h.run_steps(60);
     assert!(h.query_by_label_contains(hover_text).is_none(), "the hover text shows over the note");
     h.state_mut().advance_test_clock(std::time::Duration::from_secs(60));
     h.run_steps(2);
     assert!(h.query_by_label_contains("is now a kept window").is_none(), "the note went");
     assert_eq!(layout(&h), before, "the note going moved the controls or a window");
-    h.get_by_label("Keep this window, Gtr · Insert A").hover();
+    h.get_by_label("Keep this window, Gtr · Insert slot").hover();
     h.run_steps(60);
     assert!(h.query_by_label_contains(hover_text).is_some(), "the hover text is back after the note");
 }
@@ -553,7 +553,7 @@ fn a_missing_plugin_is_refused_and_the_window_stays() {
     let _hosts = crate::plugin_manager::scanning_hosts();
     let mut h = harness();
     let vox = track(&h, "Vox");
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     h.state_mut().engine.session_mut().track_mut(vox).unwrap().mixer.inserts[1] = Some(orion_model::Insert::new("clap:not.installed"));
     let e = h.state_mut().run("window.plugin", json!({"track": "Vox", "slot": 1})).unwrap_err();
     assert!(e.contains("not installed"), "{e}");
@@ -575,29 +575,29 @@ fn the_window_only_commands_are_ui_commands() {
 fn a_collapsed_kept_window_opens_and_takes_focus() {
     let mut h = harness();
     let gtr = track(&h, "Gtr");
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     let collapse_id = window_id(gtr, 0).with("collapsing");
     let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(&h.ctx, collapse_id, true);
     state.set_open(false);
     state.store(&h.ctx);
     h.run_steps(4);
-    assert!(h.query_by_label("Keep this window, Gtr · Insert A").is_none(), "the window is collapsed");
-    click(&mut h, "Insert A for Gtr", Modifiers::NONE);
-    assert!(h.get_by_label("Keep this window, Gtr · Insert A").is_focused(), "focus moved into the window");
+    assert!(h.query_by_label("Keep this window, Gtr · Insert slot").is_none(), "the window is collapsed");
+    click(&mut h, "Insert 1 for Gtr", Modifiers::NONE);
+    assert!(h.get_by_label("Keep this window, Gtr · Insert slot").is_focused(), "focus moved into the window");
 }
 
 /// Hide All Floating Windows puts focus back on the insert of the kept window that had it.
 #[test]
 fn hiding_all_windows_returns_focus_from_a_kept_window() {
     let mut h = harness();
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
-    assert!(h.get_by_label("Keep this window, Gtr · Insert A").is_focused());
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
+    assert!(h.get_by_label("Keep this window, Gtr · Insert slot").is_focused());
     let r = h.state_mut().run("window.hide_floating", json!({}));
     assert!(r.is_ok(), "{r:?}");
     h.run_steps(4);
     assert!(open(&h).is_empty());
-    assert!(h.get_by_label("Insert A for Gtr").is_focused(), "focus went back to the insert");
+    assert!(h.get_by_label("Insert 1 for Gtr").is_focused(), "focus went back to the insert");
 }
 
 /// Focus in a window's popup, such as the Presets menu, counts as focus in that
@@ -605,7 +605,7 @@ fn hiding_all_windows_returns_focus_from_a_kept_window() {
 #[test]
 fn hiding_all_windows_returns_focus_from_a_windows_popup() {
     let mut h = harness();
-    click(&mut h, "Insert A for Gtr", Modifiers::SHIFT);
+    click(&mut h, "Insert 1 for Gtr", Modifiers::SHIFT);
     h.get_by_label("Presets v").click();
     h.run_steps(3);
     // The menu's first control; its name field is only there in the desktop app.
@@ -616,7 +616,7 @@ fn hiding_all_windows_returns_focus_from_a_windows_popup() {
     assert!(r.is_ok(), "{r:?}");
     h.run_steps(4);
     assert!(open(&h).is_empty());
-    assert!(h.get_by_label("Insert A for Gtr").is_focused(), "focus went back to the insert");
+    assert!(h.get_by_label("Insert 1 for Gtr").is_focused(), "focus went back to the insert");
 }
 
 /// What a plugin's own editor window was told, in order: `true` to step aside, `false` to come back.
@@ -731,7 +731,7 @@ fn a_hosted_plugin_shows_only_its_own_window() {
     h.state_mut().set_player(Some(player));
     let is_open = || opened.load(std::sync::atomic::Ordering::Relaxed);
     let drawn = |h: &Harness<SoundApp>| h.ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == window_id(vox, 0)));
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     assert!(is_open() && !drawn(&h), "only the plugin's own window");
     assert_eq!(open(&h), [(vox, 0)]);
     // Its window's own close button.
@@ -739,9 +739,9 @@ fn a_hosted_plugin_shows_only_its_own_window() {
     h.run_steps(3);
     assert!(open(&h).is_empty() && !drawn(&h), "closed, nothing takes its place");
     // One click opens it again.
-    click(&mut h, "Insert A for Vox", Modifiers::NONE);
+    click(&mut h, "Insert 1 for Vox", Modifiers::NONE);
     assert!(is_open() && !drawn(&h));
-    h.get_by_label("Insert A for Vox").click_secondary();
+    h.get_by_label("Insert 1 for Vox").click_secondary();
     h.run_steps(4);
     assert!(h.query_by_label_contains("Bypass").is_some() && h.query_by_label_contains("Presets").is_some());
 }

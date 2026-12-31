@@ -39,7 +39,7 @@ fn track_preset_captures_live_plugin_state_before_serializing() {
     assert_eq!(preset["mixer"]["inserts"][0]["state"], b64::encode(&live), "the preset must contain the current hosted state");
 }
 
-/// An app with the test CLAP plugin on insert A of a track, playing with settings the session
+/// An app with the test CLAP plugin on insert 1 of a track, playing with settings the session
 /// doesn't know of yet: the track, and the plugin's state now.
 fn app_with_a_plugin_ahead_of_the_session() -> (SoundApp, TrackId, Vec<u8>) {
     install_clap_fixture();

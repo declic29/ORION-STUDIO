@@ -22,7 +22,7 @@ fn automate(s: &mut Session, t: TrackId, slot: u8, param: &str, points: &[(i64, 
     lane.points = points.iter().map(|&(at, value)| AutomationPoint { at, value }).collect();
 }
 
-/// A stereo track that plays a constant through `plugin` on insert A.
+/// A stereo track that plays a constant through `plugin` on insert 1.
 fn with_insert(plugin: &str) -> (Session, TrackId) {
     let mut s = Session::default();
     let audio = AudioBuffer { sample_rate: 48_000, channels: vec![vec![0.25; LEN as usize]; 2] };

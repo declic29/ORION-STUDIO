@@ -193,6 +193,33 @@ pub(super) fn draw(app: &SoundApp, painter: &egui::Painter, g: &Roll<'_>, s: &Se
     }
 }
 
+/// The pitches that the playhead is on in the clips shown, each in its track's colour: the keys that light up as the
+/// session plays. A short note stays lit long enough to be seen.
+pub(super) fn playing(app: &SoundApp, g: &Roll<'_>, s: &Session, (cid, base): (ClipId, i64)) -> BTreeMap<u8, Color32> {
+    /// A thirty-second note.
+    const LEAST: i64 = orion_time::TICKS_PER_QUARTER / 8;
+    let mut lit = BTreeMap::new();
+    if !app.is_playing() {
+        return lit;
+    }
+    let now = s.tempo.samples_to_ticks(app.position(), s.sample_rate) - base;
+    let mut on = |from: i64, len: i64, notes: &[Note], ink: [u8; 3]| {
+        let at = now - from;
+        for n in notes.iter().filter(|n| (0..len).contains(&at) && at >= n.start && at < n.start + n.length.max(LEAST) && !orion_midi::is_muted(n)) {
+            lit.insert(n.pitch, Color32::from_rgb(ink[0], ink[1], ink[2]));
+        }
+    };
+    for (_, ink, from, clip, notes) in each(app, s, base) {
+        on(from, length(s, clip), notes, ink);
+    }
+    if let Some((_, clip)) = s.find_clip(cid).filter(|(_, c)| !c.muted) {
+        let ink =
+            s.tracks.iter().find(|t| t.playlist().is_some_and(|p| p.clips.iter().any(|c| c.id == clip.id))).map_or([110, 180, 255], |t| t.color);
+        on(0, g.len_ticks, &g.sequence.notes, ink);
+    }
+    lit
+}
+
 fn earliest_of(g: &Roll<'_>, selected: &[usize], dx: i64) -> i64 {
     super::shared_delta(&g.sequence.notes, selected, dx)
 }

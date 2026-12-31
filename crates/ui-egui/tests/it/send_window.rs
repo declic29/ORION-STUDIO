@@ -48,10 +48,10 @@ fn press(h: &mut Harness<SoundApp>, at: Pos2, pressed: bool, modifiers: Modifier
 #[test]
 fn a_sends_level_opens_its_send_window() {
     let (mut h, vox) = harness();
-    h.get_by_label("Verb, Send A level for Vox").click();
+    h.get_by_label("Verb, Send 1 level for Vox").click();
     h.run_steps(3);
     assert_eq!(h.state().ui.send_window, Some((vox, 0)));
-    assert!(h.query_by_label_contains("Vox · Send A").is_some());
+    assert!(h.query_by_label_contains("Vox · Send").is_some());
 
     let fader = h.get_by_label("Send level").rect();
     h.hover_at(fader.center());
@@ -70,11 +70,11 @@ fn a_sends_level_opens_its_send_window() {
     assert_eq!(level(&h, 0), -144.0, "the fader goes down to −∞");
     assert_eq!(level(&h, 1), -10.0);
 
-    h.get_by_label("Delay, Send B level for Vox").click();
+    h.get_by_label("Delay, Send 2 level for Vox").click();
     h.run_steps(3);
     assert_eq!(h.state().ui.send_window, Some((vox, 1)), "another send's level moves the window there");
-    assert!(h.query_by_label_contains("Vox · Send B").is_some());
-    h.get_by_label("Delay, Send B level for Vox").click();
+    assert!(h.query_by_label_contains("Vox · Send").is_some());
+    h.get_by_label("Delay, Send 2 level for Vox").click();
     h.run_steps(3);
     assert_eq!(h.state().ui.send_window, None, "clicking the same send again closes it");
     assert!(h.query_by_label_contains("Vox · Send").is_none());
@@ -85,19 +85,19 @@ fn a_sends_level_opens_its_send_window() {
 #[test]
 fn a_new_send_shows_its_fader_at_once() {
     let (mut h, vox) = harness();
-    h.get_by_label("Verb, Send A level for Vox").click();
+    h.get_by_label("Verb, Send 1 level for Vox").click();
     h.run_steps(3);
-    assert!(h.query_by_label_contains("Vox · Send A").is_some());
+    assert!(h.query_by_label_contains("Vox · Send").is_some());
 
-    h.get_by_label("c, Send C for Vox").click();
+    h.get_by_label("Send 3 for Vox").click();
     h.run_steps(3);
     // Send A's own "Verb" label is on screen too, so pick the menu's button.
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Verb").click();
     h.run_steps(3);
-    assert!(h.state().engine.session().tracks[0].mixer.sends[2].is_some(), "send C was created");
+    assert!(h.state().engine.session().tracks[0].mixer.sends[2].is_some(), "send 3 was created");
     assert_eq!(h.state().ui.send_window, Some((vox, 2)));
-    assert!(h.query_by_label_contains("Vox · Send C").is_some(), "the window shows the new send");
-    assert!(h.query_by_label_contains("Vox · Send A").is_none(), "and no longer send A");
+    assert!(h.query_by_label_contains("Vox · Send").is_some(), "the window shows the new send");
+    assert!(h.query_by_label_contains("Vox · Send").is_none(), "and no longer send 1");
     assert!(h.query_by_label("Send level").is_some(), "the new send's fader is on screen");
 
     h.state_mut().engine.execute("edit.undo", &json!({})).unwrap();
@@ -111,11 +111,11 @@ fn a_new_send_shows_its_fader_at_once() {
 #[test]
 fn escape_closes_the_send_window_after_menus_and_typing() {
     let (mut h, vox) = harness();
-    h.get_by_label("Verb, Send A level for Vox").click();
+    h.get_by_label("Verb, Send 1 level for Vox").click();
     h.run_steps(3);
 
     // A right-click menu on top takes the first Escape.
-    let at = h.get_by_label("Verb, Send A level for Vox").rect().center();
+    let at = h.get_by_label("Verb, Send 1 level for Vox").rect().center();
     h.hover_at(at);
     for pressed in [true, false] {
         h.event(Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE });
@@ -153,12 +153,12 @@ fn escape_closes_the_send_window_after_menus_and_typing() {
 fn a_sends_name_opens_its_fader_and_its_letter_its_menu() {
     let (mut h, vox) = harness();
     // Each control's name starts with the text it shows: the letter "a", and the destination "Verb".
-    for (shows, control) in [("a", "Send A for Vox"), ("Verb", "Send A level for Vox")] {
+    for (shows, control) in [("a", "Send 1 for Vox"), ("Verb", "Send 1 level for Vox")] {
         let names: Vec<String> = h.query_all_by_label_contains(control).filter_map(|n| n.accesskit_node().label()).collect();
         assert_eq!(names.len(), 1, "one {control} control, found {names:?}");
         assert!(names[0].starts_with(shows), "{:?} should start with the visible {shows:?}", names[0]);
     }
-    let slot = h.get_by_label("a, Send A for Vox").rect().union(h.get_by_label("Verb, Send A level for Vox").rect());
+    let slot = h.get_by_label("Send 1 for Vox").rect().union(h.get_by_label("Verb, Send 1 level for Vox").rect());
     let (name, letter) = (slot.center(), egui::pos2(slot.min.x + 4.0, slot.center().y));
     let click = |h: &mut Harness<SoundApp>, at: Pos2| {
         h.hover_at(at);
@@ -187,7 +187,7 @@ fn only_a_mono_tracks_send_has_a_pan_to_turn() {
     for (format, on) in [("mono", true), ("stereo", false)] {
         let (mut h, vox) = harness();
         h.state_mut().engine.execute("track.change_width", &json!({"tracks": [vox.0], "format": format})).unwrap();
-        h.get_by_label("Verb, Send A level for Vox").click();
+        h.get_by_label("Verb, Send 1 level for Vox").click();
         h.run_steps(3);
         let knob = h.get_by_role_and_label(role, "Send pan (drag; double-click centres)");
         let at = knob.rect().center();
@@ -197,7 +197,7 @@ fn only_a_mono_tracks_send_has_a_pan_to_turn() {
         h.run_steps(60);
         assert_eq!(h.query_by_label_contains("Only a mono track's send").is_some(), !on, "{format}: the reason shows on hover");
 
-        let slot = h.get_by_label("Verb, Send A level for Vox").rect().center();
+        let slot = h.get_by_label("Verb, Send 1 level for Vox").rect().center();
         h.hover_at(slot);
         for pressed in [true, false] {
             h.event(Event::PointerButton { pos: slot, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE });
@@ -216,7 +216,7 @@ fn only_a_mono_tracks_send_has_a_pan_to_turn() {
 fn a_fine_drag_of_the_pan_ends_when_the_track_is_no_longer_mono() {
     let (mut h, vox) = harness();
     let pan = |h: &Harness<SoundApp>| h.state().engine.session().track(vox).unwrap().mixer.sends[0].as_ref().unwrap().pan;
-    let slot = h.get_by_label("Verb, Send A level for Vox").rect().center();
+    let slot = h.get_by_label("Verb, Send 1 level for Vox").rect().center();
     h.hover_at(slot);
     for pressed in [true, false] {
         h.event(Event::PointerButton { pos: slot, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE });
@@ -266,27 +266,27 @@ fn cmd_or_ctrl_click_toggles_a_sends_mute() {
 
         let toggled = |h: &Harness<SoundApp>, label: &str| h.get_by_label(label).accesskit_node().toggled();
         let (on, off) = (Some(egui::accesskit::Toggled::True), Some(egui::accesskit::Toggled::False));
-        assert_eq!(toggled(&h, "a, Send A for Vox"), off, "{os:?}: the slot reports an unmuted send");
-        assert_eq!(toggled(&h, "Verb, Send A level for Vox"), off, "{os:?}");
+        assert_eq!(toggled(&h, "Send 1 for Vox"), off, "{os:?}: the slot reports an unmuted send");
+        assert_eq!(toggled(&h, "Verb, Send 1 level for Vox"), off, "{os:?}");
 
-        let at = h.get_by_label("Verb, Send A level for Vox").rect().center();
+        let at = h.get_by_label("Verb, Send 1 level for Vox").rect().center();
         mute_click(&mut h, at);
         assert!(muted(&h), "{os:?}: the level icon mutes the send");
         assert_eq!(h.state().ui.send_window, None, "{os:?}: no Send window opened");
         assert!(h.query_by_label("new stereo bus").is_none(), "{os:?}: no destination menu opened");
-        assert_eq!(toggled(&h, "a, Send A for Vox"), on, "{os:?}: both controls report the mute");
-        assert_eq!(toggled(&h, "Verb, Send A level for Vox"), on, "{os:?}");
+        assert_eq!(toggled(&h, "Send 1 for Vox"), on, "{os:?}: both controls report the mute");
+        assert_eq!(toggled(&h, "Verb, Send 1 level for Vox"), on, "{os:?}");
 
         mute_click(&mut h, at);
         assert!(!muted(&h), "{os:?}: a second mute-click unmutes");
-        assert_eq!(toggled(&h, "Verb, Send A level for Vox"), off, "{os:?}");
+        assert_eq!(toggled(&h, "Verb, Send 1 level for Vox"), off, "{os:?}");
 
-        let route = h.get_by_label("a, Send A for Vox").rect().center();
+        let route = h.get_by_label("Send 1 for Vox").rect().center();
         mute_click(&mut h, route);
         assert!(muted(&h), "{os:?}: the route area mutes the send too");
         assert!(h.query_by_label("new stereo bus").is_none(), "{os:?}: the destination menu stayed shut");
 
-        h.get_by_label("Verb, Send A level for Vox").click();
+        h.get_by_label("Verb, Send 1 level for Vox").click();
         h.run_steps(3);
         assert_eq!(h.state().ui.send_window, Some((vox, 0)), "{os:?}: a plain click still opens the window");
     }
@@ -295,7 +295,7 @@ fn cmd_or_ctrl_click_toggles_a_sends_mute() {
 #[test]
 fn rename_bus_from_send_preserves_routes_and_undo() {
     let (mut h, vox) = harness();
-    h.get_by_label("Verb, Send A level for Vox").click();
+    h.get_by_label("Verb, Send 1 level for Vox").click();
     h.run_steps(3);
     let before = serde_json::to_value(&h.state().engine.session().tracks[0].mixer.sends).unwrap();
 
@@ -323,7 +323,7 @@ fn rename_bus_from_send_preserves_routes_and_undo() {
 #[test]
 fn escape_cancels_bus_rename_before_closing_send_window() {
     let (mut h, vox) = harness();
-    h.get_by_label("Verb, Send A level for Vox").click();
+    h.get_by_label("Verb, Send 1 level for Vox").click();
     h.run_steps(3);
     h.get_by_label("Rename bus…").click();
     h.run_steps(3);
@@ -343,7 +343,7 @@ fn escape_cancels_bus_rename_before_closing_send_window() {
 #[test]
 fn retargeting_a_send_discards_its_bus_rename_draft() {
     let (mut h, vox) = harness();
-    h.get_by_label("Verb, Send A level for Vox").click();
+    h.get_by_label("Verb, Send 1 level for Vox").click();
     h.run_steps(3);
     h.get_by_label("Rename bus…").click();
     h.run_steps(3);
@@ -371,7 +371,7 @@ fn retargeting_and_restoring_a_send_between_passes_discards_its_bus_rename_draft
     let (tx, rx) = std::sync::mpsc::channel();
     let app = std::mem::replace(h.state_mut(), SoundApp::new(orion_engine::Engine::default(), None, Services::default()));
     *h.state_mut() = app.with_control(rx);
-    h.get_by_label("Verb, Send A level for Vox").click();
+    h.get_by_label("Verb, Send 1 level for Vox").click();
     h.run_steps(3);
     h.get_by_label("Rename bus…").click();
     h.run_steps(3);
@@ -433,7 +433,7 @@ fn enter_in_the_menus_rename_bus_dialog_on_an_untouched_padded_name_keeps_it() {
     let bus = h.state().engine.session().bus_by_name("Verb").unwrap().id;
     h.state_mut().engine.session_mut().busses.iter_mut().find(|b| b.id == bus).unwrap().name = " Verb ".into();
     h.run_steps(2);
-    let at = h.get_by_label(" Verb , Send A level for Vox").rect().center();
+    let at = h.get_by_label(" Verb , Send 1 level for Vox").rect().center();
     h.hover_at(at);
     for pressed in [true, false] {
         h.event(Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE });
@@ -449,7 +449,7 @@ fn enter_in_the_menus_rename_bus_dialog_on_an_untouched_padded_name_keeps_it() {
 }
 
 fn open_the_menus_rename_bus_dialog(h: &mut Harness<'static, SoundApp>) {
-    let at = h.get_by_label("Verb, Send A level for Vox").rect().center();
+    let at = h.get_by_label("Verb, Send 1 level for Vox").rect().center();
     h.hover_at(at);
     for pressed in [true, false] {
         h.event(Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE });
@@ -494,7 +494,7 @@ fn the_menus_rename_bus_dialog_closes_when_its_bus_is_gone() {
 #[test]
 fn the_send_menus_rename_bus_opens_the_rename_bus_dialog_without_an_aux() {
     let (mut h, _) = harness();
-    let at = h.get_by_label("Verb, Send A level for Vox").rect().center();
+    let at = h.get_by_label("Verb, Send 1 level for Vox").rect().center();
     h.hover_at(at);
     for pressed in [true, false] {
         h.event(Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE });

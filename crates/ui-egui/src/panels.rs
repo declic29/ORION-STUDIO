@@ -25,6 +25,7 @@ pub(crate) use plugins::{
 mod step_grid;
 pub(crate) use step_grid::{VELOCITY_GESTURE, has_keyboard as step_grid_has_keyboard};
 mod guitar;
+mod space_verb;
 mod tracks;
 mod transport;
 mod valvra;
@@ -42,7 +43,6 @@ pub(crate) use plugins::hosted_menus;
 pub(crate) use plugins::plugin_window_has_keyboard;
 use plugins::plugin_windows;
 pub use tracks::tracks_and_groups;
-pub(crate) use transport::synchronization;
 use transport::{big_counter, transport_window};
 pub(crate) use workspace::has_keyboard as workspace_list_has_keyboard;
 

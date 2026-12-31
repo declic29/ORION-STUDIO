@@ -340,7 +340,7 @@ fn knob(app: &mut SoundApp, ui: &mut Ui, cx: &Cx<'_>, (id, name, tip): (&str, &s
 }
 
 /// Where the knob is after what the mouse, the wheel and the keys did to it.
-fn turned(ui: &Ui, p: &ParamInfo, resp: &egui::Response, v: f32) -> f32 {
+pub(super) fn turned(ui: &Ui, p: &ParamInfo, resp: &egui::Response, v: f32) -> f32 {
     if resp.double_clicked() {
         return p.default;
     }

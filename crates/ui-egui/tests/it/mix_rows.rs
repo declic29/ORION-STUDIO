@@ -22,8 +22,8 @@ fn fader_h(h: &Harness<SoundApp>, n: usize) -> f32 {
 fn dragging_the_edge_of_a_section_gives_every_fader_its_room() {
     let mut h = mix(vec2(1000.0, 1400.0), 2);
     let before = fader_h(&h, 1);
-    let first = h.get_by_label("Insert A for Channel 1").rect();
-    let last = h.get_by_label("Insert E for Channel 1").rect();
+    let first = h.get_by_label("Insert 1 for Channel 1").rect();
+    let last = h.get_by_label("Insert 5 for Channel 1").rect();
     let edge = last.center_bottom() + vec2(0.0, 4.0);
     press(&mut h, edge, true);
     // To the foot of the second row.
@@ -32,14 +32,14 @@ fn dragging_the_edge_of_a_section_gives_every_fader_its_room() {
     press(&mut h, first.center_bottom() + vec2(0.0, 19.0), false);
     h.run_steps(4);
     assert_eq!(h.state().ui.mix_rows.get("inserts"), Some(&2));
-    assert!(h.query_by_label("Insert C for Channel 1").is_none() && h.query_by_label("Insert B for Channel 2").is_some());
+    assert!(h.query_by_label("Insert 3 for Channel 1").is_none() && h.query_by_label("Insert 2 for Channel 2").is_some());
     assert!((fader_h(&h, 1) - before - 51.0).abs() < 1.5 && (fader_h(&h, 2) - before - 51.0).abs() < 1.5, "three rows of 17, on every strip");
 }
 
 #[test]
 fn a_click_on_the_title_folds_a_section_and_opens_it_again() {
     let mut h = mix(vec2(1000.0, 1400.0), 1);
-    let title = h.get_by_label("Insert A for Channel 1").rect().center_top() - vec2(0.0, 9.0);
+    let title = h.get_by_label("Insert 1 for Channel 1").rect().center_top() - vec2(0.0, 9.0);
     for rows in [Some(0), None] {
         press(&mut h, title, true);
         press(&mut h, title, false);

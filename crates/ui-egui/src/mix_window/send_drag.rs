@@ -58,7 +58,7 @@ pub(crate) fn drop_send(app: &mut SoundApp, from: SendDrag, to: SendDrag, copy: 
     let params = json!({"track": from.track.0, "slot": from.slot, "to_track": to.track.0, "to_slot": to.slot, "copy": copy});
     app.run_quietly("mix.send_transfer", params)?;
     let track = app.engine.session().track(to.track).map(|t| t.name.clone()).unwrap_or_default();
-    let place = crate::localized_format!("{track} · Send {letter}", track = track, letter = letter(to.slot));
+    let place = format!("{track} · {}", crate::localization::text("Send"));
     app.ui.say(if copy {
         crate::localized_format!("Copied the send to {place}", place = place)
     } else {
@@ -73,10 +73,6 @@ pub(crate) fn drop_send(app: &mut SoundApp, from: SendDrag, to: SendDrag, copy: 
 /// Where a refusal of a move onto the send slot `slot` shows.
 fn notice_at(slot: SendDrag) -> egui::Id {
     egui::Id::unique(("send_slot", slot.track.0, slot.slot))
-}
-
-fn letter(slot: usize) -> char {
-    char::from(b'A'.saturating_add(slot as u8))
 }
 
 /// `Move to` and `Copy to` for the send in `slot` of `id`: each track with sends the Mix window shows, then
@@ -101,8 +97,8 @@ pub(super) fn move_or_copy_menus(app: &mut SoundApp, ui: &mut Ui, id: TrackId, s
                     let entry = ui.menu_button(name.as_str(), |ui| {
                         for (k, used) in slots.iter().enumerate().filter(|(k, _)| (*t, *k) != (id, slot)) {
                             let text = match used {
-                                Some(bus) => crate::localized_format!("Send {letter}: {bus}", letter = letter(k), bus = bus),
-                                None => crate::localized_format!("Send {letter}", letter = letter(k)),
+                                Some(bus) => crate::localized_format!("Send {number}: {bus}", number = k + 1, bus = bus),
+                                None => crate::localized_format!("Send {number}", number = k + 1),
                             };
                             if ui.button(text).clicked() {
                                 let to = SendDrag { track: *t, slot: k };
