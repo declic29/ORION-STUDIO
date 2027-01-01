@@ -308,7 +308,7 @@ fn a_search_finds_the_category_as_shown_in_the_interface_language() {
 fn the_focused_line_keeps_the_keyboard_when_the_list_changes_above_it() {
     let _hosts = crate::plugin_manager::stable_hosts();
     for middle in [true, false] {
-        let mut h = open(harness_sized(app(true), vec2(1600.0, 360.0)));
+        let mut h = open(harness_sized(app(true), vec2(1600.0, 460.0)));
         let v = h.state_mut().engine.execute("plugins.list", &json!({})).unwrap();
         let mut all: Vec<(String, String)> = v["plugins"]
             .as_array()
@@ -348,7 +348,7 @@ fn the_focused_line_keeps_the_keyboard_when_the_list_changes_above_it() {
 #[test]
 fn down_reaches_a_line_past_the_edge_wherever_the_list_was_scrolled() {
     let _hosts = crate::plugin_manager::stable_hosts();
-    let mut h = open(harness_sized(app(true), vec2(1600.0, 360.0)));
+    let mut h = open(harness_sized(app(true), vec2(1600.0, 560.0)));
     let v = h.state_mut().engine.execute("plugins.list", &json!({})).unwrap();
     let ids: Vec<&str> = v["plugins"].as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap_or_default()).collect();
     // The lines drawn now, from the top down.
@@ -357,8 +357,8 @@ fn down_reaches_a_line_past_the_edge_wherever_the_list_was_scrolled() {
         lines.sort_by(|a, b| a.rect.min.y.total_cmp(&b.rect.min.y));
         lines
     };
-    // The list stops at every place within a line of 30 points.
-    for down in [0.0, 5.0, 10.0, 15.0, 20.0, 25.0] {
+    // The list stops at every place within a line of 50 points.
+    for down in [0.0, 8.0, 17.0, 25.0, 33.0, 42.0] {
         for by in [10_000.0, -down] {
             let over = drawn(&h)[2].rect.center();
             h.event(Event::PointerMoved(over));
@@ -401,7 +401,7 @@ fn a_change_from_elsewhere_recounts_the_search_in_the_live_region() {
 #[test]
 fn down_reaches_the_last_line_of_a_list_longer_than_the_window() {
     let _hosts = crate::plugin_manager::stable_hosts();
-    let mut h = open(harness_sized(app(true), vec2(1600.0, 360.0)));
+    let mut h = open(harness_sized(app(true), vec2(1600.0, 460.0)));
     let mut e = orion_engine::Engine::default();
     let v = e.execute("plugins.list", &json!({})).unwrap();
     let mut all: Vec<(String, String)> = v["plugins"]
