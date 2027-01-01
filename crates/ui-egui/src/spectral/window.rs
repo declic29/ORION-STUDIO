@@ -10,6 +10,8 @@ use crate::widgets::{FineSlider, icon_button};
 use egui::{Align2, Color32, FontId, Key, Rect, Sense, Stroke, Ui, pos2, vec2};
 use orion_dsp::spectral::{Fill, Selection};
 
+/// The column's least width, and the one it comes with.
+const SIDE_LEAST: f32 = 170.0;
 const SIDE_W: f32 = 216.0;
 const HZ_W: f32 = 44.0;
 const RULER_H: f32 = 20.0;
@@ -116,9 +118,11 @@ fn contents(app: &mut SoundApp, ui: &mut Ui) {
         ui.horizontal_centered(|ui| state_line(app, ui));
     });
     let side = egui::Frame::NONE.fill(t.panel_bg2).inner_margin(egui::Margin::same(8));
-    egui::Panel::left("spectral_side").exact_size(SIDE_W).resizable(false).frame(side).show(ui, |ui| {
+    let wide = crate::widgets::side_width(app.ui.spectral_side_width, [SIDE_LEAST, SIDE_W], ui.available_width());
+    let shown = egui::Panel::left("spectral_side").exact_size(wide).resizable(false).frame(side).show(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| column(app, ui));
     });
+    crate::widgets::side_edge(ui, "spectral_side_edge", shown.response.rect, &mut app.ui.spectral_side_width, SIDE_LEAST);
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.panel_bg)).show(ui, |ui| {
         if app.spectral.asking {
             question(app, ui);
@@ -211,7 +215,8 @@ fn slider(ui: &mut Ui, name: &str, tip: &str, value: &mut f64, range: std::ops::
     if !tip.is_empty() {
         name.on_hover_text(text(tip));
     }
-    ui.spacing_mut().slider_width = 120.0;
+    // Beside it its value, in a field.
+    ui.spacing_mut().slider_width = (ui.available_width() - 76.0).max(60.0);
     FineSlider::new(value, range).integer().show(ui).labelled_by(id).changed()
 }
 

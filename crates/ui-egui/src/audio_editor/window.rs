@@ -13,6 +13,8 @@ use orion_model::{Clip, ClipContent, FadeShape, Session, TrackId};
 use orion_time::{Range, Samples};
 use serde_json::json;
 
+/// The column's least width, and the one it comes with.
+const SIDE_LEAST: f32 = 170.0;
 const SIDE_W: f32 = 236.0;
 const RULER_H: f32 = 34.0;
 const BAR_H: f32 = 16.0;
@@ -142,9 +144,11 @@ fn contents(app: &mut SoundApp, ui: &mut Ui, track: TrackId, clip: &Clip) {
         ui.horizontal_centered(|ui| state_line(app, ui, track, clip));
     });
     let side = egui::Frame::NONE.fill(t.panel_bg2).inner_margin(egui::Margin::same(8));
-    egui::Panel::left("audio_editor_side").exact_size(SIDE_W).resizable(false).frame(side).show(ui, |ui| {
+    let wide = crate::widgets::side_width(app.ui.audio_side_width, [SIDE_LEAST, SIDE_W], ui.available_width());
+    let shown = egui::Panel::left("audio_editor_side").exact_size(wide).resizable(false).frame(side).show(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| column(app, ui));
     });
+    crate::widgets::side_edge(ui, "audio_editor_side_edge", shown.response.rect, &mut app.ui.audio_side_width, SIDE_LEAST);
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.panel_bg)).show(ui, |ui| {
         // As the column's buttons left it.
         if let Some((track, clip)) = app.edited_clip() {
@@ -227,7 +231,8 @@ fn section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
 
 fn slider(ui: &mut Ui, name: &str, value: &mut f64, range: std::ops::RangeInclusive<f64>, whole: bool) {
     let id = ui.label(text(name)).id;
-    ui.spacing_mut().slider_width = 120.0;
+    // Beside it its value, in a field.
+    ui.spacing_mut().slider_width = (ui.available_width() - 76.0).max(60.0);
     let slider = FineSlider::new(value, range);
     if whole { slider.integer() } else { slider }.show(ui).labelled_by(id);
 }

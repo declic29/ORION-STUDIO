@@ -363,3 +363,32 @@ fn the_song_tempo_window_finds_the_tempo_and_puts_the_session_on_it() {
     assert!((h.state().engine.session().find_clip(song).unwrap().1.start as f64 + 0.4 * RATE as f64 - begins).abs() < 3.0);
     let _ = id;
 }
+
+/// The column of tools is dragged wider and narrower by its edge, and put back by a double-click.
+#[test]
+fn the_column_is_sized_by_its_edge() {
+    let (mut h, _) = harness();
+    let key = |h: &Harness<'_, SoundApp>| h.get_by_role_and_label(Role::Button, "Insert Silence").rect();
+    let press = |h: &mut Harness<'_, SoundApp>, pos: Pos2, pressed: bool| {
+        h.event(Event::PointerMoved(pos));
+        h.run_steps(2);
+        h.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+        h.run_steps(2);
+    };
+    let first = key(&h);
+    for by in [150.0, -400.0] {
+        let (was, edge) = (key(&h).width(), key(&h).right_center() + vec2(7.0, 0.0));
+        press(&mut h, edge, true);
+        h.event(Event::PointerMoved(edge + vec2(by, 0.0)));
+        h.run_steps(4);
+        press(&mut h, edge + vec2(by, 0.0), false);
+        let now = key(&h).width();
+        assert!(if by > 0.0 { (now - was - by).abs() < 4.0 } else { now > 140.0 && now < first.width() - 40.0 }, "{was} {now}");
+    }
+    let edge = key(&h).right_center() + vec2(7.0, 0.0);
+    for _ in 0..2 {
+        press(&mut h, edge, true);
+        press(&mut h, edge, false);
+    }
+    assert_eq!(key(&h), first);
+}

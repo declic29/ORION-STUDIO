@@ -149,32 +149,6 @@ pub(crate) fn show_separate(app: &mut SoundApp, ctx: &egui::Context) {
     });
 }
 
-/// The width the settings were dragged to, which leaves the notes at least half of the `room`.
-fn settings_width(app: &SoundApp, room: f32) -> f32 {
-    let asked = if app.ui.midi_settings_width > 0.0 { app.ui.midi_settings_width } else { SIDE_W };
-    asked.min(room * 0.5).max(SIDE_W)
-}
-
-/// The edge between the settings and the notes: dragged to the right it makes the settings wider, and a double-click
-/// gives them back the width they come with.
-fn settings_edge(app: &mut SoundApp, ui: &Ui, side: egui::Rect) {
-    let edge = egui::Rect::from_min_max(side.right_top() - egui::vec2(4.0, 0.0), side.right_bottom() + egui::vec2(2.0, 0.0));
-    let resp = ui.interact(edge, ui.scope_id().with("midi_settings_edge"), egui::Sense::CLICK | egui::Sense::DRAG);
-    let resp = resp.on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-    let resp = if resp.dragged() { resp } else { resp.on_hover_text(text("Drag: make the settings wider. Double-click: as they were")) };
-    if resp.hovered() || resp.dragged() {
-        ui.painter().vline(side.right() - 1.0, side.y_range(), egui::Stroke::new(2.0, Tokens::current().accent));
-    }
-    if resp.double_clicked() {
-        app.ui.midi_settings_width = 0.0;
-    } else if resp.dragged()
-        && let Some(at) = resp.interact_pointer_pos()
-    {
-        app.ui.midi_settings_width = (at.x - side.left()).max(SIDE_W).round();
-        ui.ctx().request_repaint();
-    }
-}
-
 fn contents(app: &mut SoundApp, ui: &mut Ui) {
     let t = Tokens::current();
     let cid = target_clip(app);
@@ -184,11 +158,11 @@ fn contents(app: &mut SoundApp, ui: &mut Ui) {
     });
     let side = egui::Frame::NONE.fill(t.panel_bg2).inner_margin(egui::Margin::same(8));
     if let Some(cid) = cid {
-        let width = settings_width(app, ui.available_width());
+        let width = crate::widgets::side_width(app.ui.midi_settings_width, [SIDE_W; 2], ui.available_width());
         let shown = egui::Panel::left("midi_window_settings").exact_size(width).resizable(false).frame(side).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| settings(app, ui, cid));
         });
-        settings_edge(app, ui, shown.response.rect);
+        crate::widgets::side_edge(ui, "midi_settings_edge", shown.response.rect, &mut app.ui.midi_settings_width, SIDE_W);
         egui::Panel::top("midi_window_info").exact_size(28.0).frame(bar.inner_margin(egui::Margin::symmetric(8, 3))).show(ui, |ui| {
             egui::ScrollArea::horizontal().show(ui, |ui| ui.horizontal_centered(|ui| info_line::show(app, ui, cid)));
         });

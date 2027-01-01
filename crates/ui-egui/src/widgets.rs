@@ -244,6 +244,30 @@ pub(crate) fn named_slider(resp: Response, name: &str) -> Response {
     resp
 }
 
+/// The width of a column at a window's left that the user sizes with [`side_edge`]: `chosen`, or `plain` while that is 0. It
+/// leaves the rest of a window `room` wide at least half.
+pub(crate) fn side_width(chosen: f32, [least, plain]: [f32; 2], room: f32) -> f32 {
+    let wanted = if chosen > 0.0 { chosen } else { plain };
+    wanted.min(room * 0.5).max(least)
+}
+
+/// The right edge of the column `side`, just drawn, which is dragged to size it; a double-click puts it back.
+pub(crate) fn side_edge(ui: &Ui, id: &'static str, side: Rect, width: &mut f32, least: f32) {
+    let edge = Rect::from_min_max(side.right_top() - vec2(4.0, 0.0), side.right_bottom() + vec2(2.0, 0.0));
+    let resp = ui.interact(edge, ui.scope_id().with(id), Sense::CLICK | Sense::DRAG).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+    let tip = "Drag: make the settings wider. Double-click: as they were";
+    let resp = if resp.dragged() { resp } else { resp.on_hover_text(crate::localization::text(tip)) };
+    if resp.hovered() || resp.dragged() {
+        ui.painter().vline(side.right() - 1.0, side.y_range(), Stroke::new(2.0, Tokens::current().accent));
+    }
+    if resp.double_clicked() {
+        *width = 0.0;
+    } else if let Some(at) = resp.interact_pointer_pos().filter(|_| resp.dragged()) {
+        *width = (at.x - side.left()).max(least).round();
+        ui.ctx().request_repaint();
+    }
+}
+
 /// A toolbar button with an icon; `on` draws the blue selected state.
 pub fn icon_button(ui: &mut Ui, size: egui::Vec2, icon: &str, on: bool, tip: &str) -> Response {
     let t = Tokens::current();

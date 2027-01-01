@@ -268,6 +268,9 @@ pub struct UiState {
     pub midi_velocity_height: f32,
     /// The width that the settings of the MIDI editor's window were dragged to; 0 is the one they come with.
     pub midi_settings_width: f32,
+    /// The same of the Audio Editor's column, and of the Spectral Editor's.
+    pub audio_side_width: f32,
+    pub spectral_side_width: f32,
     /// The mixer on phones: whether it is on, and the phones that were paired.
     pub phones: phone::Settings,
     /// The Mix window's Delay Compensation view in milliseconds, not samples.
@@ -478,6 +481,8 @@ impl Default for UiState {
             surfaces: Default::default(),
             midi_velocity_height: 0.0,
             midi_settings_width: 0.0,
+            audio_side_width: 0.0,
+            spectral_side_width: 0.0,
             phones: Default::default(),
             delays_in_ms: false,
             show_system_usage: false,
