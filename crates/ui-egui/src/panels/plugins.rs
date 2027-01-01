@@ -27,6 +27,26 @@ fn whole(info: &orion_dsp::PluginInfo) -> Option<(egui::Vec2, Whole)> {
     })
 }
 
+/// The width a plugin's window opens with, and the height when it isn't left to its contents, in a room `most` tall. A
+/// smaller screen scrolls them.
+fn opening_size(info: &orion_dsp::PluginInfo, most: f32) -> (f32, Option<f32>) {
+    use orion_dsp::PluginView;
+    if let Some((size, _)) = whole(info) {
+        return (size.x + 24.0, Some((size.y + 92.0).min(most)));
+    }
+    let (width, height) = match info.view() {
+        Some(PluginView::CleanQ) => (super::cleanq_editor::SIZE.x + 20.0, None),
+        // Tall enough for the notes and the photo's buttons.
+        Some(PluginView::Relay) => (super::relay_window::WIDTH, Some(480.0)),
+        // Every pad on show.
+        Some(PluginView::DaftMug) => (super::daft_mug::SIZE.x + 20.0, Some(super::daft_mug::SIZE.y + 76.0)),
+        Some(PluginView::Guitar) => (super::guitar::SIZE.x + 20.0, Some(super::guitar::SIZE.y + 76.0)),
+        Some(_) => (560.0, None),
+        None => (340.0, None),
+    };
+    (width, height.map(|h: f32| h.min(most)))
+}
+
 /// The setting of a track's MIDI channel (see [`orion_mix::midi_channel_key`]).
 fn channel_of(app: &SoundApp, tid: TrackId) -> u8 {
     app.engine.session().edit.value(&orion_mix::midi_channel_key(tid), 0.0).clamp(0.0, f64::from(orion_mix::MPE_CHANNEL)) as u8
@@ -284,15 +304,7 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
         let role_name = crate::localization::text(if role == Role::Reusable { "reusable window" } else { "kept window" });
         let focus_into = app.ui.plugin_window_focus.into == Some(at);
         let mut open = true;
-        let width = match info.view() {
-            Some(_) if let Some((size, _)) = whole(info) => size.x + 24.0,
-            Some(orion_dsp::PluginView::CleanQ) => super::cleanq_editor::SIZE.x + 20.0,
-            Some(orion_dsp::PluginView::Relay) => super::relay_window::WIDTH,
-            Some(orion_dsp::PluginView::DaftMug) => super::daft_mug::SIZE.x + 20.0,
-            Some(orion_dsp::PluginView::Guitar) => super::guitar::SIZE.x + 20.0,
-            Some(_) => 560.0,
-            None => 340.0,
-        };
+        let (width, height) = opening_size(info, ctx.content_rect().height() - 60.0);
         let eq = !instrument && ins.plugin == super::eq_panel::PLUGIN;
         let size = if eq { super::eq_panel::WINDOW } else { egui::vec2(width, 300.0) };
         let first = egui::Rect::from_min_size(egui::pos2(ctx.content_rect().width() - 380.0, 120.0), size);
@@ -301,20 +313,20 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
             .open(&mut open)
             .default_width(width)
             .default_pos(clear_of_slot_panel(ctx, first));
-        if info.id == orion_dsp::plugins::relay::ID {
-            // Tall enough for the notes and the photo's buttons.
-            window = window.default_height(480.0_f32.min(ctx.content_rect().height() - 60.0));
+        if let Some(height) = height {
+            window = window.default_height(height);
         }
-        if ins.plugin == orion_dsp::plugins::daft_mug::INFO.id {
-            // Every pad on show; a smaller screen scrolls them.
-            window = window.default_height((super::daft_mug::SIZE.y + 76.0).min(ctx.content_rect().height() - 60.0));
+        // The slot now holds another plugin than the one this window was sized for: it takes the size of the new one, rather
+        // than cut it off at the old one's.
+        let sized_for = window_id(at).with("sized for");
+        if ctx.data(|d| d.get_temp::<String>(sized_for)).is_some_and(|old| old != ins.plugin) {
+            let room = ctx.content_rect().size() - egui::vec2(24.0, 60.0);
+            window = window.min_width(width.min(room.x)).max_width(width.min(room.x));
+            if let Some(height) = height {
+                window = window.min_height(height).max_height(height);
+            }
         }
-        if info.id == orion_dsp::plugins::guitar::ID {
-            window = window.default_height((super::guitar::SIZE.y + 76.0).min(ctx.content_rect().height() - 60.0));
-        }
-        if let Some((size, _)) = whole(info) {
-            window = window.default_height((size.y + 92.0).min(ctx.content_rect().height() - 60.0));
-        }
+        ctx.data_mut(|d| d.insert_temp(sized_for, ins.plugin.clone()));
         // EQ 7-Band has every control on show, so its window opens wide enough for them, and stays so when it takes the
         // place of a smaller one; a screen with less room scrolls them.
         if eq {

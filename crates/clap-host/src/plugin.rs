@@ -788,6 +788,14 @@ impl PluginEditor for ClapEditor {
         self.window && self.link.host().dirty.swap(false, Ordering::Relaxed)
     }
 
+    fn set_param(&mut self, id: &str, value: f32) {
+        if let Some((&cid, p)) = self.ids.iter().zip(self.info.params).find(|(_, p)| p.id == id)
+            && cid != u32::MAX
+        {
+            self.link.show_value(cid, f64::from(p.clamp(value)));
+        }
+    }
+
     fn value_text(&mut self, id: &str, value: f32) -> Option<String> {
         let i = self.info.params.iter().position(|p| p.id == id)?;
         let (&cid, pi) = (self.ids.get(i)?, self.info.params.get(i)?);

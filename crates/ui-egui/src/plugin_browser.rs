@@ -1069,7 +1069,7 @@ fn list(app: &mut SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
     const STAR: f32 = 26.0;
     const MAKER: f32 = 130.0;
     const FORMAT: f32 = 66.0;
-    const ROW: f32 = 30.0;
+    const ROW: f32 = 50.0;
     let focus = app.plugin_browser.focus.take(ui.ctx());
     ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
     let field = egui::TextEdit::singleline(&mut app.plugin_browser.search)
@@ -1286,7 +1286,7 @@ fn list(app: &mut SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
                 let colour = if p.favorite && !on { t.meter_yellow } else { dim };
                 painter.text(star.center(), egui::Align2::CENTER_CENTER, if p.favorite { "★" } else { "☆" }, regular(14.0), colour);
             }
-            let swatch = Rect::from_center_size(pos2(name_x + 20.0, r.center().y), vec2(40.0, ROW - 4.0));
+            let swatch = Rect::from_center_size(pos2(name_x + 36.0, r.center().y), vec2(72.0, ROW - 4.0));
             if !crate::plugin_pictures::draw(app, ui, &p.id, swatch) {
                 painter.rect_filled(Rect::from_center_size(swatch.center(), vec2(10.0, 10.0)), 2.0, tint(t, &p.category));
             }
@@ -1348,7 +1348,7 @@ fn list(app: &mut SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
                     asks.push(Ask::Picture(l.plugin));
                     ui.close();
                 }
-                let has = crate::plugin_pictures::has(app, &p.id);
+                let has = crate::plugin_pictures::has_own(app, &p.id);
                 if ui.add_enabled(has, egui::Button::new(crate::localization::text("Remove Its Picture"))).clicked() {
                     asks.push(Ask::RemovePicture(l.plugin));
                     ui.close();

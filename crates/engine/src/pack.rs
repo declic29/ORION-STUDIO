@@ -78,13 +78,28 @@ pub const MENUS: &[(&str, &[PackPlugin])] = &[
     ("Channel Strip", &[built_in(&orion_dsp::plugins::guests::tube_channel::INFO, "https://github.com/MistaMin/TubeChannel")]),
     ("Voice", &[built_in(&orion_dsp::plugins::guests::voice::INFO, "https://github.com/pehadavid/ThisIsTheVoice")]),
     ("Bass", &[built_in(&orion_dsp::plugins::guests::skunk::INFO, "https://github.com/mackie1985/SKUNK")]),
-    ("Tools", &[built_in(&orion_dsp::plugins::headphones::INFO, "https://github.com/shanonpearce/ASH-Toolset")]),
+    (
+        "Tools",
+        &[
+            built_in(&orion_dsp::plugins::headphones::INFO, "https://github.com/shanonpearce/ASH-Toolset"),
+            effect(
+                "IR Loader",
+                "clap:com.hamelatoire.ir-loader",
+                "https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-ir-loader",
+            ),
+        ],
+    ),
     ("Mastering", &[built_in(&orion_dsp::plugins::guests::mastering::INFO, "https://github.com/aloomens/open-mastering-studio")]),
     (
         "Delay and Reverb",
         &[
             effect("Stereo Delay", "clap:com.hamelatoire.delay", "https://github.com/hamelatoire-plugins/open-delay"),
             effect("Reverberation", "clap:com.hamelatoire.reverb", "https://github.com/hamelatoire-plugins/open-reverb"),
+            effect(
+                "Convolution Reverb",
+                "clap:com.hamelatoire.convolution-reverb",
+                "https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-convolution-reverb",
+            ),
             built_in(&orion_dsp::plugins::space_verb::INFO, "https://github.com/MistaMin/Sp9ceVerb"),
         ],
     ),
@@ -268,7 +283,7 @@ mod tests {
             ]
         );
         let all: Vec<&PackPlugin> = MENUS.iter().flat_map(|(_, l)| *l).collect();
-        assert_eq!(all.len(), 25);
+        assert_eq!(all.len(), 27);
         let sampler = all.iter().find(|p| p.kind == Kind::Instrument).unwrap();
         assert_eq!(sampler.installed(), Installed::Yes("daft_mug".into()));
         assert!(orion_dsp::plugin_info("daft_mug").is_some_and(|p| p.is_instrument));

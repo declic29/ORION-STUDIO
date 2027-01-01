@@ -1,7 +1,7 @@
 # The plug-ins of the pack, as Orion-Studio comes with them
 
 `orion.py` changes the sources of <https://github.com/hamelatoire-plugins> (GPL-3.0-or-later, by hamelatoire); see
-`docs/plug-ins.md`. With the commits below it is the complete source of the files in `plug-ins`.
+`docs/plug-ins.md`. `orion_family.py` does it for those from the repository they all share now. With the commits below it is the complete source of the files in `plug-ins`.
 
 - open-auto-pitch 5a3abfc8190c70f7d13cd8525ce348252e39072d
 - open-chorus a966aee35b5157a5e5dd7838242d78c33c6ab163
@@ -20,3 +20,4 @@
 - open-spectrum-analyzer e7899122fa9111e7e24b85dbe85e38916f8ffecb
 - open-stereo-scope 34a4e1e0e29ea6c7fb658be7b3180faaaa4a1e28
 - open-transient-shaper 595c5fb8ce46bba3bdc2ca753d5520bc7e14581e
+- open-plugins df5b5a9f9e8153a5906ea09f0d63df847f17c86d (open-ir-loader, open-convolution-reverb)

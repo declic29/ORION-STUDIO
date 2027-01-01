@@ -17,6 +17,8 @@ pub(super) const GUI_DESTROYED: u8 = 2;
 pub(crate) struct HostState {
     pub restart: AtomicBool,
     pub process: AtomicBool,
+    /// Parameters were moved in the plugin's window and wait for a block, or for `clap_plugin_params.flush`.
+    pub flush: AtomicBool,
     pub callback: AtomicBool,
     pub latency_changed: AtomicBool,
     pub params_rescan: AtomicBool,
@@ -47,6 +49,7 @@ impl Default for HostState {
         HostState {
             restart: AtomicBool::new(false),
             process: AtomicBool::new(false),
+            flush: AtomicBool::new(false),
             callback: AtomicBool::new(false),
             latency_changed: AtomicBool::new(false),
             params_rescan: AtomicBool::new(false),
@@ -154,6 +157,7 @@ unsafe extern "C" fn host_params_request_flush(host: *const clap_host) {
     // SAFETY: the plugin passes back the host pointer we gave it.
     if let Some(s) = unsafe { state(host) } {
         s.process.store(true, Ordering::Relaxed);
+        s.flush.store(true, Ordering::Release);
     }
 }
 

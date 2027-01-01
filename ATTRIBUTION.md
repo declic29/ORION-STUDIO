@@ -61,6 +61,7 @@ here. The subset uses default_fonts; the parent face uses monochrome_emoji_fonts
 | `crates/engrave/cpp/verovio/data/fonts/` (all files) | Leipzig (RISM Digital Center), Bravura (Steinberg Media Technologies), Tinos (Steve Matteson) | <https://github.com/rism-digital/verovio>, version 6.5.0 | SIL Open Font License 1.1 (`crates/engrave/cpp/verovio/data/fonts/Tinos-OFL.txt`; the music fonts name it in themselves) |
 | `assets/headphones/` (all files) | Corrections de casques, courbes d'écoute et pièces, tirées des données d'ASH-Toolset | Shanon Pearce, https://github.com/shanonpearce/ASH-Toolset ; mesures : voir NOTICE | AGPL-3.0 ; mesures CC BY 3.0 et 4.0 |
 | `assets/theme/` (all files) | Icônes du thème clair, sombre et automatique | images fournies par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
+| `assets/plug-ins/` (all files) | Images des plug-ins intégrés dans la bibliothèque de plug-ins | captures de leurs fenêtres dans Orion-Studio ; fond et logo de Daft Mug comme `assets/daft_mug/` | Orion-Studio |
 | `assets/dashboard/` (all files) | Nom d'Orion Studio | tiré du modèle fourni par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/intro/` (all files) | Animation d'ouverture : fond, emblème et nom | images fournies par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/relay/relay-256.png` | Logo de RELAY | fourni par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |

@@ -1,13 +1,18 @@
-use super::events::ostream_write;
+use super::activation::Turn;
+use super::events::{Event, RawEvent, in_events_get, in_events_size, ostream_write, out_events_try_push};
 use super::host::{GUI_CLOSED, GUI_DESTROYED, HostState};
 use super::sizer::{GuiSizer, SizeTarget};
 use super::{
-    Arc, CStr, CString, Mutex, Ordering, PoisonError, c_char, c_void, clap_ostream, clap_plugin, clap_plugin_audio_ports, clap_plugin_gui,
-    clap_plugin_latency, clap_plugin_params, clap_plugin_state, clap_window, hostwin, read_name,
+    Arc, CStr, CString, Mutex, Ordering, PoisonError, c_char, c_void, clap_input_events, clap_ostream, clap_output_events, clap_plugin,
+    clap_plugin_audio_ports, clap_plugin_gui, clap_plugin_latency, clap_plugin_params, clap_plugin_state, clap_window, hostwin, read_name,
 };
 #[cfg(all(unix, not(target_os = "macos")))]
 use super::{clap_plugin_posix_fd_support, clap_plugin_timer_support};
 use orion_dsp::plugin_activity::{Action, note};
+use std::time::{Duration, Instant};
+
+/// Without a block for this long, the plugin rests: playback is stopped, or the insert is bypassed.
+const RESTS_AFTER: Duration = Duration::from_millis(100);
 
 // ---- editor (clap.gui) ---------------------------------------------------------------------
 
@@ -62,6 +67,10 @@ pub(super) struct GuiInner {
     /// The editor was closed while the plugin was inside a call negotiating a user resize: its
     /// GUI is destroyed once that call returns (by the next `idle`).
     pub(super) closing: bool,
+    /// How many blocks had run at the last `idle` that found more of them, and when that was.
+    pub(super) blocks: (u64, Option<Instant>),
+    /// Values set elsewhere that the window is to show, where no block brings them.
+    pub(super) shown: Vec<(u32, f64)>,
     /// The plugin's name, for the note that its editor is being freed.
     pub(super) title: String,
     /// The plugin's `clap.timer-support` and `clap.posix-fd-support` (null without them).
@@ -98,6 +107,8 @@ impl Default for GuiLink {
                 window: None,
                 sizer: None,
                 closing: false,
+                blocks: (0, None),
+                shown: Vec::new(),
                 title: String::new(),
                 #[cfg(all(unix, not(target_os = "macos")))]
                 timer: std::ptr::null(),
@@ -434,6 +445,49 @@ impl GuiLink {
         }
     }
 
+    /// A value set elsewhere, for the window to show. A block that runs brings it by itself.
+    pub fn show_value(&self, id: u32, value: f64) {
+        let mut g = self.lock();
+        match g.shown.iter_mut().find(|(other, _)| *other == id) {
+            Some(known) => known.1 = value,
+            None => g.shown.push((id, value)),
+        }
+    }
+
+    /// Hands over what was moved in the plugin's window, and what the window is to show, while no block does it: many
+    /// plugins leave even their own window as it was until then.
+    fn flush_at_rest(&self, g: &mut GuiInner) {
+        let blocks = self.host.blocks.load(Ordering::Acquire);
+        if blocks != g.blocks.0 {
+            g.blocks = (blocks, Some(Instant::now()));
+        }
+        if g.blocks.1.is_some_and(|at| at.elapsed() < RESTS_AFTER) {
+            g.shown.clear();
+            return;
+        }
+        if g.shown.is_empty() && !self.host.flush.load(Ordering::Acquire) {
+            return;
+        }
+        // SAFETY: `params` is null or the plugin's static extension vtable, valid while `alive`.
+        let Some(flush) = (unsafe { g.params.as_ref() }).and_then(|p| p.flush) else { return };
+        // A block that starts right now has it, and brings the values.
+        let Some(_turn) = Turn::take(&self.host) else { return };
+        self.host.flush.store(false, Ordering::Release);
+        let values: Vec<RawEvent> = g.shown.drain(..).map(|(id, value)| RawEvent::from_event(&Event::Param { time: 0, id, value }, 0)).collect();
+        let input =
+            clap_input_events { ctx: std::ptr::from_ref(&values).cast_mut().cast::<c_void>(), size: Some(in_events_size), get: Some(in_events_get) };
+        let mut moved: Vec<(u32, f64)> = Vec::with_capacity(super::EDIT_CAP);
+        let output = clap_output_events { ctx: std::ptr::from_mut(&mut moved).cast::<c_void>(), try_push: Some(out_events_try_push) };
+        // SAFETY: live plugin (`alive`, under the lock). The turn keeps the audio thread out of it, so that this thread
+        // stands in for it; the lists and what they point to live until the call returns.
+        unsafe { flush(g.plugin, &input, &output) };
+        if !moved.is_empty() {
+            self.host.edits.lock().unwrap_or_else(PoisonError::into_inner).extend(moved);
+        }
+        // As after a block: its reports can be read.
+        g.blocks.0 = self.host.blocks.fetch_add(1, Ordering::Release) + 1;
+    }
+
     /// Main-thread housekeeping: runs a requested `on_main_thread`, restarts a plugin that asked
     /// for it (its new latency counts from there), follows the plugin's
     /// show/hide/closed requests, and returns the parameter edits reported since the last call.
@@ -455,6 +509,7 @@ impl GuiLink {
         // SAFETY: live plugin (`alive`, under the lock) with its own extensions and host state, on
         // the main thread.
         unsafe { super::activation::service_restart(g.plugin, g.ports, g.latency, &self.host) };
+        self.flush_at_rest(&mut g);
         #[cfg(all(unix, not(target_os = "macos")))]
         self.dispatch(&g);
         if g.closing {

@@ -1,5 +1,5 @@
-//! The user's own pictures of the plugins: taken with the camera button, kept as files in the settings folder and shown
-//! in the plugin browser.
+//! The pictures of the plugins that the plugin browser shows: the user's own, taken with the camera button and kept as files
+//! in the settings folder, and for the built-in plug-ins those that come with the app ([`SHIPPED`]).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,10 +19,56 @@ const SIZES: [u32; 4] = [96, 192, 384, 560];
 /// A screen of 8K, 4 bytes a pixel.
 const MOST_BYTES: usize = 7680 * 4320 * 4;
 
+macro_rules! shipped {
+    ($id:literal, $file:literal) => {
+        ($id, include_bytes!(concat!("../../../assets/plug-ins/", $file)))
+    };
+}
+
+/// The picture of each built-in plug-in, by its id, for as long as the user has taken none of it.
+const SHIPPED: &[(&str, &[u8])] = &[
+    shipped!("ash_headphones", "ash_headphones.jpg"),
+    shipped!("clap:com.hamelatoire.auto-pitch", "auto-pitch.jpg"),
+    shipped!("clap:com.hamelatoire.chorus", "chorus.jpg"),
+    shipped!("clap:com.hamelatoire.compressor", "compressor.jpg"),
+    shipped!("clap:com.hamelatoire.convolution-reverb", "convolution-reverb.jpg"),
+    shipped!("daft_mug", "daft_mug.jpg"),
+    shipped!("clap:com.hamelatoire.de-esser", "de-esser.jpg"),
+    shipped!("clap:com.hamelatoire.delay", "delay.jpg"),
+    shipped!("clap:com.hamelatoire.flanger", "flanger.jpg"),
+    shipped!("clap:com.hamelatoire.gate", "gate.jpg"),
+    shipped!("guitar_rig", "guitar_rig.jpg"),
+    shipped!("clap:com.hamelatoire.ir-loader", "ir-loader.jpg"),
+    shipped!("clap:com.hamelatoire.limiter", "limiter.jpg"),
+    shipped!("clap:com.hamelatoire.loudness", "loudness.jpg"),
+    shipped!("clap:com.hamelatoire.multiband-compressor", "multiband-compressor.jpg"),
+    shipped!("orion_mastering", "orion_mastering.jpg"),
+    shipped!("clap:com.hamelatoire.parametric-eq", "parametric-eq.jpg"),
+    shipped!("clap:com.hamelatoire.phaser", "phaser.jpg"),
+    shipped!("clap:com.hamelatoire.pitch-shifter", "pitch-shifter.jpg"),
+    shipped!("relay", "relay.jpg"),
+    shipped!("clap:com.hamelatoire.reverb", "reverb.jpg"),
+    shipped!("skunk", "skunk.jpg"),
+    shipped!("space_verb", "space_verb.jpg"),
+    shipped!("clap:com.hamelatoire.spectrum-analyzer", "spectrum-analyzer.jpg"),
+    shipped!("clap:com.hamelatoire.stereo-scope", "stereo-scope.jpg"),
+    shipped!("this_is_the_voice", "this_is_the_voice.jpg"),
+    shipped!("clap:com.hamelatoire.transient-shaper", "transient-shaper.jpg"),
+    shipped!("tube_channel", "tube_channel.jpg"),
+    shipped!("valvra", "valvra.jpg"),
+];
+
 type Slot = (orion_model::TrackId, usize);
 
 /// One plugin's picture, in `SIZES`.
 type Kept = [TextureHandle; SIZES.len()];
+
+#[derive(Clone)]
+struct Picture {
+    sizes: Kept,
+    /// The user took it, so the user can remove it.
+    own: bool,
+}
 
 /// How a picture is put in a block of another shape.
 #[derive(Clone, Copy, PartialEq)]
@@ -44,7 +90,7 @@ struct Taking {
 #[derive(Default)]
 pub struct PluginPictures {
     /// The pictures read so far, by plugin; `None` for one that has none.
-    kept: HashMap<String, Option<Kept>>,
+    kept: HashMap<String, Option<Picture>>,
     taking: Option<Taking>,
 }
 
@@ -59,20 +105,23 @@ fn file(folder: Option<&Path>, plugin: &str) -> Option<PathBuf> {
     Some(folder?.join(format!("{name}.png")))
 }
 
-fn kept(pictures: &mut PluginPictures, folder: Option<&Path>, ctx: &egui::Context, plugin: &str) -> Option<Kept> {
+fn kept(pictures: &mut PluginPictures, folder: Option<&Path>, ctx: &egui::Context, plugin: &str) -> Option<Picture> {
     if let Some(known) = pictures.kept.get(plugin) {
         return known.clone();
     }
-    let read = file(folder, plugin).and_then(|f| std::fs::read(f).ok()).and_then(|bytes| image::load_from_memory(&bytes).ok());
+    let taken = file(folder, plugin).and_then(|f| std::fs::read(f).ok()).and_then(|bytes| image::load_from_memory(&bytes).ok());
+    let own = taken.is_some();
+    let read = taken.or_else(|| image::load_from_memory(SHIPPED.iter().find(|(id, _)| *id == plugin)?.1).ok());
     let made = read.map(|picture| {
         let texture = |picture: &image::RgbaImage| {
             let size = [picture.width() as usize, picture.height() as usize];
             ctx.load_texture("plugin picture", ColorImage::from_rgba_unmultiplied(size, picture.as_raw()), egui::TextureOptions::LINEAR)
         };
-        SIZES.map(|size| {
+        let sizes = SIZES.map(|size| {
             let made = if picture.width() > size { picture.resize(size, u32::MAX, image::imageops::FilterType::CatmullRom) } else { picture.clone() };
             texture(&made.to_rgba8())
-        })
+        });
+        Picture { sizes, own }
     });
     pictures.kept.insert(plugin.to_string(), made.clone());
     made
@@ -86,7 +135,7 @@ pub(crate) fn draw(app: &mut SoundApp, ui: &Ui, plugin: &str, r: Rect) -> bool {
 
 /// `draw` for a list that holds the app: `folder` is `folder(app)`.
 pub(crate) fn draw_from(pictures: &mut PluginPictures, folder: Option<&Path>, ui: &Ui, plugin: &str, r: Rect, fit: Fit) -> bool {
-    let Some(kept) = kept(pictures, folder, ui.ctx(), plugin) else { return false };
+    let Some(Picture { sizes: kept, .. }) = kept(pictures, folder, ui.ctx(), plugin) else { return false };
     let [first, .., last] = &kept;
     let of = first.size_vec2();
     let (across, down) = (r.width() / of.x, r.height() / of.y);
@@ -220,6 +269,11 @@ pub(crate) fn remove(app: &mut SoundApp, plugin: &str) {
     app.plugin_pictures.kept.remove(plugin);
 }
 
+/// Whether the user took a picture of the plugin, once it has been on show.
+pub(crate) fn has_own(app: &SoundApp, plugin: &str) -> bool {
+    matches!(app.plugin_pictures.kept.get(plugin), Some(Some(picture)) if picture.own)
+}
+
 pub(crate) fn has(app: &SoundApp, plugin: &str) -> bool {
     matches!(app.plugin_pictures.kept.get(plugin), Some(Some(_)))
 }
@@ -227,6 +281,30 @@ pub(crate) fn has(app: &SoundApp, plugin: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_built_in_plug_in_comes_with_a_picture_and_the_users_own_goes_before_it() {
+        let pack = orion_engine::pack::MENUS.iter().flat_map(|(_, list)| *list).map(|p| match p.found {
+            orion_engine::pack::Found::Clap(id) | orion_engine::pack::Found::BuiltIn(id) => id,
+        });
+        for id in pack.chain([orion_dsp::plugins::relay::ID, orion_dsp::plugins::valvra::ID]) {
+            assert!(SHIPPED.iter().any(|(of, _)| *of == id), "{id} has no picture in assets/plug-ins");
+        }
+        let settings = std::env::temp_dir().join(format!("orion-shipped-pictures-{}", std::process::id()));
+        let mut app = SoundApp::new(orion_engine::Engine::new(orion_model::Session::default()), None, crate::Services::default());
+        app.engine.set_settings_dir(&settings);
+        let ctx = egui::Context::default();
+        let pictures = folder(&app);
+        let own = |app: &mut SoundApp, id: &str| kept(&mut app.plugin_pictures, pictures.as_deref(), &ctx, id).map(|p| p.own);
+        for (id, _) in SHIPPED {
+            assert_eq!(own(&mut app, id), Some(false), "{id}");
+        }
+        keep(&mut app, "relay", image::DynamicImage::new_rgb8(20, 10));
+        assert_eq!(own(&mut app, "relay"), Some(true));
+        remove(&mut app, "relay");
+        assert_eq!(own(&mut app, "relay"), Some(false), "the one that comes with the app is back");
+        let _ = std::fs::remove_dir_all(settings);
+    }
 
     #[test]
     fn a_window_is_cut_out_of_the_frame_and_kept_for_its_plugin() {

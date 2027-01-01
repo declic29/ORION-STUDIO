@@ -488,12 +488,34 @@ unsafe extern "C" fn params_text_to_value(_p: *const clap_plugin, id: clap_id, t
     true
 }
 
-unsafe extern "C" fn params_flush(p: *const clap_plugin, inp: *const clap_input_events, _out: *const clap_output_events) {
+unsafe extern "C" fn params_flush(p: *const clap_plugin, inp: *const clap_input_events, out: *const clap_output_events) {
     let f = unsafe { fx(p) };
     let ev = unsafe { &*inp };
     let n = unsafe { (ev.size.unwrap())(inp) };
     for i in 0..n {
         apply(f, unsafe { &*(ev.get.unwrap())(inp, i) });
+    }
+    // An edit made in the window counts once the host has heard of it, as with nice-plug.
+    if std::mem::take(&mut f.gui_edit_pending) {
+        let id = if f.synth { 12 } else { 7 };
+        let edit = clap_event_param_value {
+            header: clap_event_header {
+                size: std::mem::size_of::<clap_event_param_value>() as u32,
+                time: 0,
+                space_id: CLAP_CORE_EVENT_SPACE_ID,
+                type_: CLAP_EVENT_PARAM_VALUE,
+                flags: 0,
+            },
+            param_id: id,
+            cookie: std::ptr::null_mut(),
+            note_id: -1,
+            port_index: -1,
+            channel: -1,
+            key: -1,
+            value: 0.25,
+        };
+        assert!(unsafe { ((*out).try_push.unwrap())(out, &edit.header) });
+        apply(f, &edit.header);
     }
 }
 
@@ -648,8 +670,10 @@ unsafe extern "C" fn gui_show(p: *const clap_plugin) -> bool {
     assert!(!f.gui_visible, "shown while it's already on screen");
     f.gui_visible = true;
     f.gui_edit_pending = true;
-    // Exercise the host GUI extension.
     let host = unsafe { &*f.host };
+    let params = unsafe { (host.get_extension.unwrap())(f.host, CLAP_EXT_PARAMS.as_ptr()) } as *const clap_host_params;
+    unsafe { ((*params).request_flush.unwrap())(f.host) };
+    // Exercise the host GUI extension.
     let hg = unsafe { (host.get_extension.unwrap())(f.host, CLAP_EXT_GUI.as_ptr()) } as *const clap_host_gui;
     let hg = unsafe { hg.as_ref() }.expect("host gui extension");
     assert!(unsafe { (hg.request_resize.unwrap())(f.host, 300, 200) });

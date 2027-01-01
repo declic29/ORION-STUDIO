@@ -467,6 +467,8 @@ impl Instance {
             get: Some(in_events_get),
         };
         self.out_params.clear();
+        // This block takes them along. One that is asked for from here on comes with the next.
+        self.state.flush.store(false, Ordering::Release);
         let out_events =
             clap_output_events { ctx: (&mut self.out_params as *mut Vec<(u32, f64)>).cast::<c_void>(), try_push: Some(out_events_try_push) };
         let transport = transport.map(transport_event);

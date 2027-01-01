@@ -47,6 +47,7 @@ fn main() {
     common::fixture_dir();
     let mut p = orion_clap_host::create(GAIN).expect("fixture");
     plugin_text_on_the_main_thread(p.as_mut());
+    a_window_works_while_nothing_plays();
     p.prepare(48_000.0, 64, 2);
     let mut ed = p.editor().expect("editor handle");
     assert!(!ed.is_open());
@@ -233,6 +234,32 @@ fn plugin_text_on_the_main_thread(p: &mut dyn Plugin) {
 
 /// Text and the live value go through the same main-thread handle as the window, before any GUI
 /// edit.
+/// What is moved in the window of a plugin that plays no block (playback is stopped, or it is bypassed) is handed over
+/// all the same, and the window shows what Undo brings back.
+fn a_window_works_while_nothing_plays() {
+    let mut p = orion_clap_host::create(GAIN).expect("fixture");
+    p.prepare(48_000.0, 64, 2);
+    let mut ed = p.editor().expect("editor handle");
+    // Opening it edits the gain in the fixture's window.
+    ed.open().expect("open");
+    assert_eq!(ed.idle(), vec![("7".to_string(), 0.25)]);
+    assert!((ed.param("7").unwrap_or(-1.0) - 0.25).abs() < 1e-6);
+    let blocks = ed.blocks_run();
+    assert!(blocks > 0, "as after a block");
+    assert!(ed.idle().is_empty());
+    assert_eq!(ed.blocks_run(), blocks, "and only when there is something to hand over");
+    ed.set_param("7", 1.5);
+    assert!(ed.idle().is_empty(), "no edit of the window's");
+    assert!((ed.param("7").unwrap_or(-1.0) - 1.5).abs() < 1e-6);
+    // While blocks run, they bring what there is.
+    block(&mut p);
+    ed.idle();
+    ed.set_param("7", 0.5);
+    ed.idle();
+    assert!((ed.param("7").unwrap_or(-1.0) - 1.5).abs() < 1e-6);
+    ed.close();
+}
+
 fn editor_text_before_any_edit(ed: &mut dyn orion_dsp::PluginEditor) {
     assert_eq!(ed.value_text("3", 1.0).as_deref(), Some("B"));
     assert_eq!(ed.value_from_text("3", "b"), Some(1.0));

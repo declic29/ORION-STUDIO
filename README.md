@@ -92,7 +92,8 @@ Tout est prêt à l'emploi, sans plug-in à acheter.
 | **Tranche, voix et mastering** | Tube Channel (préampli, compresseur et égaliseur à lampes), This Is The Voice (chaîne vocale complète), Mastering Studio (égaliseur, multibande, limiteur, mesure LUFS) |
 | **Basse** | Skunk (dix-neuf amplis basse et guitare, trente pédales, baffles, micros et pièces) |
 | **Écoute au casque** | ASH Headphones (correction de 4 957 casques, écoute dans treize pièces) |
-| **Espace** | Réverbe, délai stéréo, Space Verb (neuf espaces, vue animée de la réverbération) |
+| **Réponses impulsionnelles** | IR Loader (baffles et réponses au format WAV) |
+| **Espace** | Réverbe, Convolution Reverb (pièces fournies ou réponses au format WAV), délai stéréo, Space Verb (neuf espaces, vue animée de la réverbération) |
 | **Modulation** | Chorus, flanger, phaser |
 | **Hauteur** | Auto Pitch (correction de justesse), transpositeur |
 | **Analyse** | Mesure de loudness, analyseur de spectre, stéréoscope |

@@ -250,6 +250,8 @@ impl Bundle {
                 window: None,
                 sizer: None,
                 closing: false,
+                blocks: (0, None),
+                shown: Vec::new(),
                 title: String::new(),
                 #[cfg(all(unix, not(target_os = "macos")))]
                 timer: inst.extension::<clap_plugin_timer_support>(CLAP_EXT_TIMER_SUPPORT),
