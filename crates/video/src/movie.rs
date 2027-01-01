@@ -3,7 +3,9 @@
 use crate::convert::{Matrix, Planes, planar_to_rgba, scale_planar_to_rgba, scale_rgba, scale_rgba_with};
 use crate::isobmff::{self, AvcConfig, ByteSource, CodecConfig, Mp4File, TrackKind};
 use crate::{Result, VideoError};
-use craft_media::matroska;
+use craft_media::{CodecId, CodecParams, matroska};
+use craft_video::TrackDecoder;
+use craft_video::frame::{ColorFamily, VideoFrame};
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -26,7 +28,38 @@ pub struct Frame {
     pub time: f64,
 }
 
+/// A plane's samples with 8 bits each.
+fn eight_bits(plane: &craft_video::frame::Plane) -> std::borrow::Cow<'_, [u8]> {
+    match plane.samples() {
+        craft_video::frame::Samples::U8(s) => s.into(),
+        craft_video::frame::Samples::U16(s) => {
+            let down = u32::from(plane.bit_depth().saturating_sub(8)).min(8);
+            s.iter().map(|v| (v >> down).min(255) as u8).collect::<Vec<u8>>().into()
+        }
+    }
+}
+
 impl Frame {
+    /// The picture after `turns` clockwise quarter turns.
+    fn turned(&self, turns: u8) -> Frame {
+        let pixels = self.rgba.as_chunks::<4>().0;
+        let (w, h) = (self.width as usize, self.height as usize);
+        let (width, height) = if turns % 2 == 1 { (h, w) } else { (w, h) };
+        let mut rgba = Vec::with_capacity(self.rgba.len());
+        for y in 0..height {
+            for x in 0..width {
+                let (sx, sy) = match turns % 4 {
+                    1 => (y, h - 1 - x),
+                    2 => (w - 1 - x, h - 1 - y),
+                    3 => (w - 1 - y, x),
+                    _ => (x, y),
+                };
+                rgba.extend_from_slice(pixels.get(sy * w + sx).unwrap_or(&[0, 0, 0, 255]));
+            }
+        }
+        Frame { width: width as u32, height: height as u32, rgba, index: self.index, time: self.time }
+    }
+
     /// Downscaled copy that fits inside `max_w` × `max_h` (aspect kept; never upscales).
     pub fn fit(&self, max_w: u32, max_h: u32) -> Frame {
         let (w, h) = fit_size(self.width, self.height, max_w, max_h);
@@ -93,13 +126,17 @@ impl MovieInfo {
 }
 
 enum Codec {
-    H264 { avcc: Vec<u8> },
+    H264 {
+        avcc: Vec<u8>,
+    },
+    /// The other codecs that code pictures from one another (H.265, VP9, AV1, and H.264 beyond 8-bit 4:2:0).
+    Other(Box<CodecParams>),
     ProRes,
     Jpeg,
     Unsupported(String),
 }
 
-fn avc_codec(config: &AvcConfig) -> (Codec, String) {
+fn avc_codec(config: &AvcConfig, params: CodecParams) -> (Codec, String) {
     let (supported, profile) = match config.profile {
         66 => (true, "Baseline"),
         77 => (true, "Main"),
@@ -111,22 +148,92 @@ fn avc_codec(config: &AvcConfig) -> (Codec, String) {
         _ => (true, "?"),
     };
     let detail = format!("H.264 {profile}");
-    let codec = if supported {
-        Codec::H264 { avcc: config.to_bytes() }
-    } else {
-        Codec::Unsupported(format!("{detail} (only 8-bit 4:2:0 H.264 is supported)"))
-    };
+    let codec = if supported { Codec::H264 { avcc: config.to_bytes() } } else { other_codec(params, &detail) };
     (codec, detail)
 }
 
-struct H264State {
-    dec: crate::h264::Decoder,
+/// The worker threads a decoder uses: half the processor, which leaves the other half to the audio.
+fn decode_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 6)
+}
+
+/// A decoder for pictures that are coded from one another.
+enum Decoder {
+    H264(Box<crate::h264::Decoder>),
+    Other(Box<TrackDecoder>),
+}
+
+enum Picture {
+    H264(crate::h264::Picture),
+    Other(VideoFrame),
+}
+
+impl Picture {
+    fn pts(&self) -> i64 {
+        match self {
+            Picture::H264(p) => p.pts,
+            Picture::Other(f) => f.pts.unwrap_or(-1),
+        }
+    }
+}
+
+impl Decoder {
+    fn new(codec: &Codec) -> Result<Decoder> {
+        let wrong = |e: &dyn std::fmt::Display| VideoError::Decode(e.to_string());
+        match codec {
+            Codec::H264 { avcc } => {
+                let mut dec = crate::h264::Decoder::with_threads(decode_threads());
+                dec.configure_avcc(avcc).map_err(|e| wrong(&e))?;
+                dec.set_max_picture_luma_samples(MAX_PIXELS);
+                Ok(Decoder::H264(Box::new(dec)))
+            }
+            Codec::Other(params) => TrackDecoder::with_threads(params, decode_threads()).map(|d| Decoder::Other(Box::new(d))).map_err(|e| wrong(&e)),
+            Codec::Unsupported(why) => Err(VideoError::Unsupported(why.clone())),
+            Codec::ProRes | Codec::Jpeg => Err(VideoError::Unsupported("not an inter-frame codec".into())),
+        }
+    }
+
+    fn decode(&mut self, data: &[u8], pts: i64) -> std::result::Result<Vec<Picture>, String> {
+        match self {
+            Decoder::H264(d) => d.decode(data, pts).map(|p| p.into_iter().map(Picture::H264).collect()).map_err(|e| e.to_string()),
+            Decoder::Other(d) => d.decode(data, pts).map(|p| p.into_iter().map(Picture::Other).collect()).map_err(|e| e.to_string()),
+        }
+    }
+
+    fn flush(&mut self) -> Vec<Picture> {
+        match self {
+            Decoder::H264(d) => d.flush().into_iter().map(Picture::H264).collect(),
+            Decoder::Other(d) => d.flush().unwrap_or_default().into_iter().map(Picture::Other).collect(),
+        }
+    }
+}
+
+/// `codec`'s pictures, when [`TrackDecoder`] takes the track `params` describe.
+fn other_codec(params: CodecParams, name: &str) -> Codec {
+    match TrackDecoder::with_threads(&params, 1) {
+        Ok(_) => Codec::Other(Box::new(params)),
+        Err(e) => Codec::Unsupported(format!("{name} pictures can't be shown ({e})")),
+    }
+}
+
+/// The name people know a codec by, for the ones [`other_codec`] is tried with.
+fn known_as(params: &CodecParams) -> Option<(&'static str, &'static str)> {
+    Some(match params.codec {
+        CodecId::Hevc => ("hevc", "H.265 / HEVC"),
+        CodecId::Vp9 => ("vp9", "VP9"),
+        CodecId::Av1 => ("av1", "AV1"),
+        _ => return None,
+    })
+}
+
+struct DecodeState {
+    dec: Decoder,
     /// Next sample (decode order) to feed.
     next: usize,
     /// Last presentation index output, if any.
     last_out: Option<usize>,
     /// Output pictures not requested yet (presentation index → picture).
-    ready: std::collections::BTreeMap<usize, crate::h264::Picture>,
+    ready: std::collections::BTreeMap<usize, Picture>,
 }
 
 /// A tiny LRU of decoded frames.
@@ -158,27 +265,37 @@ impl<K: PartialEq + Copy> Lru<K> {
     }
 }
 
-fn matroska_avc_codec(track: &matroska::Track) -> Result<(Codec, String)> {
+/// The track's codec, its id and its name.
+fn matroska_codec(track: &matroska::Track) -> Result<(Codec, &'static str, String)> {
     if !track.frames_readable() {
         return Err(VideoError::Unsupported("unsupported Matroska picture track encoding".into()));
     }
     let matroska::Codec::Avc { avcc } = &track.codec else {
-        return Err(VideoError::Unsupported(format!("{} pictures in Matroska are not supported yet", track.codec_id)));
+        let params = track.codec_params();
+        let Some((id, name)) = known_as(&params) else {
+            return Err(VideoError::Unsupported(format!("{} pictures in Matroska are not supported yet", track.codec_id)));
+        };
+        return match other_codec(params, name) {
+            Codec::Unsupported(why) => Err(VideoError::Unsupported(why)),
+            codec => Ok((codec, id, name.to_owned())),
+        };
     };
     let config = AvcConfig::parse(avcc).map_err(|error| VideoError::Container(format!("invalid Matroska H.264 configuration: {error}")))?;
     if config.sps.is_empty() || config.pps.is_empty() || !matches!(config.length_size, 1 | 2 | 4) {
         return Err(VideoError::Container("incomplete Matroska H.264 configuration".into()));
     }
-    let (codec, detail) = avc_codec(&config);
-    if let Codec::Unsupported(reason) = codec {
-        return Err(VideoError::Unsupported(reason));
+    let (codec, detail) = avc_codec(&config, track.codec_params());
+    match codec {
+        Codec::Unsupported(reason) => return Err(VideoError::Unsupported(reason)),
+        Codec::Other(_) => return Ok((codec, "h264", detail)),
+        _ => {}
     }
     crate::h264::Decoder::from_avcc(avcc).map_err(|error| VideoError::Unsupported(format!("unusable Matroska H.264 configuration: {error}")))?;
     // Configuring the decoder parses SPS/PPS but only checks picture support at the first slice.
     for nal in &config.sps {
         check_matroska_sps(nal)?;
     }
-    Ok((codec, detail))
+    Ok((codec, "h264", detail))
 }
 
 pub(crate) fn check_matroska_sps(nal: &[u8]) -> Result<()> {
@@ -210,13 +327,17 @@ pub struct Movie {
     track: usize,
     info: MovieInfo,
     codec: Codec,
+    /// Clockwise quarter turns the pictures are shown with (a film shot with the phone upright).
+    turns: u8,
+    /// The size the pictures are coded in, before they are turned.
+    coded: (u32, u32),
     /// Presentation index → sample index (decode order).
     order: Vec<usize>,
     /// Sample index → presentation index.
     rank: Vec<usize>,
     /// Presentation index → time in seconds.
     times: Vec<f64>,
-    h264: Option<H264State>,
+    decoder: Option<DecodeState>,
     cache: Lru<usize>,
     thumbs: Lru<(usize, u32)>,
     /// Decoded frames since open (statistics for tests and the UI).
@@ -301,7 +422,7 @@ impl Movie {
         let pixel_aspect = vp.and_then(|v| v.pixel_aspect).filter(|&(h, v)| h > 0 && v > 0).map_or(1.0, |(h, v)| f64::from(h) / f64::from(v));
         let (codec, name, detail) = match t.codec() {
             Some(CodecConfig::Avc(c)) => {
-                let (codec, detail) = avc_codec(c);
+                let (codec, detail) = avc_codec(c, t.codec_params());
                 (codec, "h264", detail)
             }
             Some(CodecConfig::ProRes { fourcc }) => {
@@ -319,14 +440,23 @@ impl Movie {
             }
             Some(CodecConfig::Jpeg { fourcc }) if &fourcc.0 != b"mjpb" => (Codec::Jpeg, "mjpeg", "Motion JPEG".to_string()),
             Some(other) => {
-                let nm = other.name();
-                (Codec::Unsupported(format!("{nm} pictures are not supported yet (H.264, ProRes and Motion JPEG are)")), nm, nm.to_ascii_uppercase())
+                let params = t.codec_params();
+                if let Some((id, name)) = known_as(&params) {
+                    (other_codec(params, name), id, name.to_owned())
+                } else {
+                    let (nm, shown) = (other.name(), other.name().to_ascii_uppercase());
+                    (Codec::Unsupported(format!("{shown} pictures can't be shown")), nm, shown)
+                }
             }
             None => (Codec::Unsupported("the video track has no sample description".into()), "unknown", "unknown".into()),
         };
         if u64::from(width) * u64::from(height) > MAX_PIXELS {
             return Err(VideoError::Unsupported(format!("{width}x{height} is larger than Orion-Studio decodes")));
         }
+        let turns = t.display_rotation().unwrap_or(0) % 4;
+        let coded = (width, height);
+        let on_its_side = turns % 2 == 1;
+        let (width, height, pixel_aspect) = if on_its_side { (height, width, pixel_aspect.recip()) } else { (width, height, pixel_aspect) };
         let info = MovieInfo {
             width,
             height,
@@ -341,7 +471,8 @@ impl Movie {
             quicktime: mp4.is_quicktime,
             first_picture: None,
         };
-        Ok(Self::indexed(src, MovieIndex::Mp4(Box::new(mp4)), track, info, codec, order, times))
+        let movie = Self::indexed(src, MovieIndex::Mp4(Box::new(mp4)), track, info, codec, order, times);
+        Ok(Movie { turns, coded, ..movie })
     }
 
     fn open_matroska(src: SharedSource) -> Result<Movie> {
@@ -368,7 +499,7 @@ impl Movie {
         }
         let (par_num, par_den) = video.pixel_aspect();
         let pixel_aspect = f64::from(par_num) / f64::from(par_den.max(1));
-        let (codec, detail) = matroska_avc_codec(t)?;
+        let (codec, name, detail) = matroska_codec(t)?;
 
         // Blocks are in decode order. Sort by presentation time for seeks and display,
         // retaining that original order for feeding the AVC decoder.
@@ -424,7 +555,7 @@ impl Movie {
             duration,
             frame_rate,
             frame_count,
-            codec: "h264".into(),
+            codec: name.into(),
             codec_detail: detail,
             decodable: true,
             has_audio,
@@ -443,12 +574,14 @@ impl Movie {
             src,
             index,
             track,
+            turns: 0,
+            coded: (info.width, info.height),
             info,
             codec,
             order,
             rank,
             times,
-            h264: None,
+            decoder: None,
             cache: Lru::new(12),
             thumbs: Lru::new(256),
             decoded: 0,
@@ -509,8 +642,9 @@ impl Movie {
                 let s = self.order.get(index).copied().ok_or(VideoError::OutOfRange)?;
                 Arc::new(self.decode_intra(s, index, None)?)
             }
-            Codec::H264 { .. } => self.decode_h264(index)?,
+            Codec::H264 { .. } | Codec::Other(_) => self.decode_forward(index)?,
         };
+        let f = if self.turns == 0 { f } else { Arc::new(f.turned(self.turns)) };
         self.cache.put(index, Arc::clone(&f));
         Ok(f)
     }
@@ -521,7 +655,7 @@ impl Movie {
         let i = self.frame_index_at(secs).ok_or(VideoError::OutOfRange)?;
         let max_h = max_h.clamp(4, 1080);
         let key = match self.codec {
-            Codec::H264 { .. } => {
+            Codec::H264 { .. } | Codec::Other(_) => {
                 let s = self.order.get(i).copied().ok_or(VideoError::OutOfRange)?;
                 let k = self.sync_sample_before(s);
                 self.rank.get(k).copied().unwrap_or(i)
@@ -532,22 +666,23 @@ impl Movie {
             return Ok(f);
         }
         let w = (f64::from(max_h) * self.info.display_aspect()).round().clamp(1.0, 4096.0) as u32;
-        let max_size = (w, max_h);
+        // The size before the picture is turned.
+        let max_size = if self.turns % 2 == 1 { (max_h, w) } else { (w, max_h) };
         let thumb = if let Some(f) = self.cache.get(key) {
             f.fit(w, max_h)
         } else {
-            match &self.codec {
+            let upright = match &self.codec {
                 Codec::Unsupported(why) => return Err(VideoError::Unsupported(why.clone())),
-                Codec::H264 { avcc } => {
-                    let avcc = avcc.clone();
+                Codec::H264 { .. } | Codec::Other(_) => {
                     let s = self.order.get(key).copied().ok_or(VideoError::OutOfRange)?;
-                    self.decode_h264_single(&avcc, s, key, max_size)?
+                    self.decode_single(s, key, max_size)?
                 }
                 Codec::ProRes | Codec::Jpeg => {
                     let s = self.order.get(key).copied().ok_or(VideoError::OutOfRange)?;
                     self.decode_intra(s, key, Some(max_size))?
                 }
-            }
+            };
+            if self.turns == 0 { upright } else { upright.turned(self.turns) }
         };
         let t = Arc::new(thumb);
         self.thumbs.put((key, max_h), Arc::clone(&t));
@@ -601,8 +736,8 @@ impl Movie {
             Codec::ProRes => {
                 let (hdr, ..) = crate::prores::FrameHeader::parse(&data).map_err(|e| VideoError::Decode(e.to_string()))?;
                 let (w, h) = (u32::from(hdr.width), u32::from(hdr.height));
-                if (w, h) != (self.info.width, self.info.height) {
-                    return Err(VideoError::Decode(format!("{w}x{h} frame in a {}x{} track", self.info.width, self.info.height)));
+                if (w, h) != self.coded {
+                    return Err(VideoError::Decode(format!("{w}x{h} frame in a {}x{} track", self.coded.0, self.coded.1)));
                 }
                 let opts = crate::prores::DecodeOptions { bit_depth: Some(8), threads: false };
                 let limits = crate::prores::DecodeLimits { max_pixels: MAX_PIXELS, max_frame_bytes: 512 * 1024 * 1024 };
@@ -669,16 +804,48 @@ impl Movie {
         Frame { width, height, rgba, index, time: self.times.get(index).copied().unwrap_or(0.0) }
     }
 
+    fn picture_to_frame(&self, p: &Picture, index: usize, max_size: Option<(u32, u32)>) -> Result<Frame> {
+        let p = match p {
+            Picture::H264(p) => return Ok(self.h264_to_frame(p, index, max_size)),
+            Picture::Other(p) => p,
+        };
+        if p.family() == ColorFamily::Rgb || u64::from(p.width()) * u64::from(p.height()) > MAX_PIXELS {
+            return Err(VideoError::Unsupported("RGB or oversized pictures".into()));
+        }
+        let m = Matrix::for_code(p.color.matrix, p.height(), p.color.full_range);
+        let plane = |i| p.plane(i).map(eight_bits).unwrap_or_default();
+        let (y, u, v) = (plane(0), plane(1), plane(2));
+        let stride = |i| p.plane(i).map_or(0, craft_video::frame::Plane::stride);
+        let planes = Planes {
+            width: p.width() as usize,
+            height: p.height() as usize,
+            y: &y,
+            y_stride: stride(0),
+            u: &u,
+            v: &v,
+            uv_stride: stride(1),
+            cx: 1 << p.subsampling().x.min(3),
+            cy: 1 << p.subsampling().y.min(3),
+        };
+        let (width, height, rgba) = match max_size {
+            Some((max_w, max_h)) => {
+                let (w, h) = fit_size(p.width(), p.height(), max_w, max_h);
+                (w, h, scale_planar_to_rgba(&planes, &m, w as usize, h as usize))
+            }
+            None => (p.width(), p.height(), planar_to_rgba(&planes, &m)),
+        };
+        Ok(Frame { width, height, rgba, index, time: self.times.get(index).copied().unwrap_or(0.0) })
+    }
+
     /// Decode one sample with a fresh decoder (keyframe thumbnails).
-    fn decode_h264_single(&mut self, avcc: &[u8], sample: usize, index: usize, max_size: (u32, u32)) -> Result<Frame> {
-        let mut dec = crate::h264::Decoder::from_avcc(avcc).map_err(|e| VideoError::Decode(e.to_string()))?;
-        dec.set_max_picture_luma_samples(MAX_PIXELS);
+    fn decode_single(&mut self, sample: usize, index: usize, max_size: (u32, u32)) -> Result<Frame> {
+        let mut dec = Decoder::new(&self.codec)?;
         let data = self.read(sample)?;
-        let mut pics = dec.decode(&data, index as i64).map_err(|e| VideoError::Decode(e.to_string()))?;
+        let mut pics = dec.decode(&data, index as i64).map_err(VideoError::Decode)?;
         pics.extend(dec.flush());
         self.decoded += 1;
-        let p = pics.iter().find(|p| p.pts == index as i64).or(pics.first()).ok_or_else(|| VideoError::Decode("no picture decoded".into()))?;
-        Ok(self.h264_to_frame(p, index, Some(max_size)))
+        let p = pics.iter().find(|p| p.pts() == index as i64).or(pics.first()).ok_or_else(|| VideoError::Decode("no picture decoded".into()))?;
+        self.picture_to_frame(p, index, Some(max_size))
     }
 
     /// Most sample bytes one frame request feeds the decoder (eight samples at the 256 MiB cap):
@@ -698,18 +865,16 @@ impl Movie {
         Self::MAX_REQUEST_BYTES
     }
 
-    fn decode_h264(&mut self, index: usize) -> Result<Arc<Frame>> {
-        let Codec::H264 { avcc } = &self.codec else { return Err(VideoError::Unsupported("not H.264".into())) };
+    fn decode_forward(&mut self, index: usize) -> Result<Arc<Frame>> {
         let target = self.order.get(index).copied().ok_or(VideoError::OutOfRange)?;
         let key = self.sync_sample_before(target);
         let resume = self
-            .h264
+            .decoder
             .as_ref()
             .is_some_and(|st| st.ready.contains_key(&index) || (key < st.next && st.next != usize::MAX && st.last_out.is_none_or(|lo| lo < index)));
         if !resume {
-            let mut dec = crate::h264::Decoder::from_avcc(avcc).map_err(|e| VideoError::Decode(e.to_string()))?;
-            dec.set_max_picture_luma_samples(MAX_PIXELS);
-            self.h264 = Some(H264State { dec, next: key, last_out: None, ready: std::collections::BTreeMap::new() });
+            let dec = Decoder::new(&self.codec)?;
+            self.decoder = Some(DecodeState { dec, next: key, last_out: None, ready: std::collections::BTreeMap::new() });
         }
         let total = self.order.len();
         let mut last_err: Option<String> = None;
@@ -717,10 +882,10 @@ impl Movie {
         let (mut fed, mut without_picture) = (0usize, 0usize);
         // Bounded: each iteration feeds one sample, or flushes once at the end.
         for _ in 0..=total.saturating_add(1) {
-            let Some(st) = self.h264.as_mut() else { break };
+            let Some(st) = self.decoder.as_mut() else { break };
             st.ready.retain(|q, _| *q >= index);
             if let Some(p) = st.ready.remove(&index) {
-                return Ok(Arc::new(self.h264_to_frame(&p, index, None)));
+                return Ok(Arc::new(self.picture_to_frame(&p, index, None)?));
             }
             if st.next == usize::MAX {
                 break;
@@ -732,7 +897,7 @@ impl Movie {
                 // The declared size is checked before the read allocates it. An error leaves no decoder
                 // behind that has stepped past this sample: the next request starts from its keyframe.
                 if fed.saturating_add(self.declared_size(s)) > max_request_bytes {
-                    self.h264 = None;
+                    self.decoder = None;
                     return Err(VideoError::Decode(format!("frame {index} needs more than {} MiB of samples", Self::MAX_REQUEST_BYTES >> 20)));
                 }
                 let data = match self.read(s) {
@@ -752,12 +917,12 @@ impl Movie {
                     }
                 };
                 fed = fed.saturating_add(data.len());
-                let Some(st) = self.h264.as_mut() else { break };
+                let Some(st) = self.decoder.as_mut() else { break };
                 match st.dec.decode(&data, pts) {
                     Ok(p) => p,
                     Err(e) => {
                         // Corrupt access unit: skip it (the decoder conceals what it can).
-                        last_err = Some(e.to_string());
+                        last_err = Some(e);
                         Vec::new()
                     }
                 }
@@ -765,13 +930,13 @@ impl Movie {
                 st.next = usize::MAX;
                 st.dec.flush()
             };
-            let Some(st) = self.h264.as_mut() else { break };
+            let Some(st) = self.decoder.as_mut() else { break };
             without_picture = if pics.is_empty() { without_picture + 1 } else { 0 };
             if without_picture > Self::MAX_SAMPLES_WITHOUT_PICTURE {
                 return Err(VideoError::Decode(format!("no picture in {} samples before frame {index}", Self::MAX_SAMPLES_WITHOUT_PICTURE)));
             }
             for p in pics {
-                let q = usize::try_from(p.pts).unwrap_or(usize::MAX);
+                let q = usize::try_from(p.pts()).unwrap_or(usize::MAX);
                 st.last_out = Some(q);
                 self.decoded += 1;
                 if q >= index {

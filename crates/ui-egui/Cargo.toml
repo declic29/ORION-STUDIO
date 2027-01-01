@@ -55,6 +55,8 @@ zbus = "5"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The language the computer is set to, for the first start.
 sys-locale = "0.3"
+# Several pictures decoded at once, for big films.
+orion-video = { workspace = true, features = ["threads"] }
 orion-transcribe.workspace = true
 craft-update = { workspace = true }
 

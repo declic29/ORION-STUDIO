@@ -23,7 +23,9 @@ mod ara;
 pub mod audio_advice;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod audio_editor;
+mod banded;
 mod batch_rename;
+mod blossom;
 pub mod bounce;
 pub mod channel_titles;
 mod click_window;

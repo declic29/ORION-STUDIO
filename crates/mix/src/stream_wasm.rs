@@ -10,6 +10,11 @@ pub const STREAM_CACHE_MAX: u64 = 64 << 30;
 const STREAM_CACHE_DEFAULT: u64 = 1 << 30;
 pub const OVERVIEW_FRAMES: usize = 256;
 
+/// A browser doesn't say.
+pub fn disk_room(_: &Path) -> Option<(u64, u64)> {
+    None
+}
+
 pub fn stream_cache_default() -> u64 {
     STREAM_CACHE_DEFAULT
 }

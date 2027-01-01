@@ -1,17 +1,16 @@
-//! The track colour picker: a wheel of hues and saturations with a brightness slider, the palette's swatches and the user's
+//! The track colour picker: a flower of colours with an arc of shades, the palette's swatches and the user's
 //! own colours. It opens beside a track's colour, at the end of its header in the Edit window or on its strip in the Mix
 //! window, renames the track, and colours the track, or all the selected ones when it is one of them, while the pointer moves.
 
 use crate::SoundApp;
+use crate::blossom::Tone;
 use crate::localization::text;
 use crate::panels::{palette_outline, palette_swatch};
 use crate::theme::{Tokens, rgb};
-use egui::epaint::{Hsva, Mesh};
-use egui::{Color32, Key, Modifiers, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Key, Modifiers, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use orion_model::{PALETTE_COLUMNS, PALETTE_ROWS, Session, Track, TrackId, palette_color};
 use serde_json::{Value, json};
 
-const WHEEL: f32 = 176.0;
 const SWATCH: f32 = 14.0;
 const GAP: f32 = 2.0;
 /// The most colours a user keeps.
@@ -24,8 +23,9 @@ pub(crate) struct Picker {
     viewport: egui::ViewportId,
     /// What it opened beside.
     beside: Rect,
-    /// The colour as the wheel has it: hue and saturation stay while it is black or grey.
-    color: Hsva,
+    color: Tone,
+    /// When the flower began to open.
+    opened: f64,
     /// What is typed as its code, while it is.
     code: Option<String>,
     /// What is typed as the track's name, while it is.
@@ -36,10 +36,6 @@ pub(crate) struct Picker {
     gesture: u64,
     /// Just opened: it goes beside the track.
     new: bool,
-}
-
-fn hsv(c: [u8; 3]) -> Hsva {
-    Hsva::from_srgb(c)
 }
 
 fn code_of(c: [u8; 3]) -> String {
@@ -62,7 +58,18 @@ pub(crate) fn open(app: &mut SoundApp, ctx: &egui::Context, tracks: Vec<TrackId>
     let gesture = app.track_color.as_ref().map_or(0, |p| p.gesture) + 1;
     // Open already, it stays where it was put, for the next track.
     let new = app.track_color.as_ref().is_none_or(|p| p.viewport != ctx.viewport_id());
-    app.track_color = Some(Picker { tracks, viewport: ctx.viewport_id(), beside, color: hsv(was), code: None, name: None, was, gesture, new });
+    app.track_color = Some(Picker {
+        tracks,
+        viewport: ctx.viewport_id(),
+        beside,
+        color: Tone::new(was),
+        opened: f64::NEG_INFINITY,
+        code: None,
+        name: None,
+        was,
+        gesture,
+        new,
+    });
 }
 
 /// A click on a track's colour: selects the track as its name does, and, without a key held, opens the picker. A track that is
@@ -86,8 +93,8 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
     p.tracks.retain(|t| app.engine.session().track(*t).is_some());
     let Some(first) = p.tracks.first().and_then(|t| app.engine.session().track(*t)) else { return };
     // Undo, or a command, changed it.
-    if first.color != p.color.to_srgb() {
-        p.color = hsv(first.color);
+    if first.color != p.color.srgb() {
+        p.color.take(first.color);
     }
     let several = p.tracks.len();
     let title = (several > 1).then(|| crate::localized_format!("{n} tracks take this color", n = several));
@@ -103,6 +110,7 @@ pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
         .constrain_to(ctx.content_rect());
     // It opens beside the track; from there the user drags it by its title.
     if p.new {
+        p.opened = ctx.input(|i| i.time);
         window = window.current_pos(p.beside.right_top() + vec2(6.0, 0.0));
     }
     let shown = window.show(ctx, |ui| contents(app, ui, &mut p, title.as_deref()));
@@ -127,15 +135,15 @@ fn contents(app: &mut SoundApp, ui: &mut Ui, p: &mut Picker, title: Option<&str>
         ui.add(egui::Label::new(egui::RichText::new(title).small()).truncate());
     }
     ui.horizontal(|ui| {
-        if wheel(ui, &mut p.color) {
+        if crate::blossom::show(ui, &mut p.color, p.opened) {
             paint(app, p);
         }
         ui.add_space(6.0);
         ui.vertical(|ui| side(app, ui, p));
     });
     ui.add_space(4.0);
-    if let Some(c) = ui.scope(|ui| swatches(ui, p.color.to_srgb())).inner {
-        p.color = hsv(c);
+    if let Some(c) = ui.scope(|ui| swatches(ui, p.color.srgb())).inner {
+        p.color.take(c);
         paint(app, p);
     }
     ui.add_space(4.0);
@@ -168,101 +176,35 @@ fn name_field(app: &mut SoundApp, ui: &mut Ui, typed: &mut Option<String>, track
 fn paint(app: &mut SoundApp, p: &mut Picker) {
     p.code = None;
     let tracks: Vec<u64> = p.tracks.iter().map(|t| t.0).collect();
-    let _ = app.engine.execute_merged("track.color", &json!({"tracks": tracks, "color": p.color.to_srgb()}), &format!("track_color:{}", p.gesture));
+    let _ = app.engine.execute_merged("track.color", &json!({"tracks": tracks, "color": p.color.srgb()}), &format!("track_color:{}", p.gesture));
 }
 
-/// The colour at `at` from the middle of the wheel, 1 at its rim: hue around, from red on the right, saturation outwards.
-fn on_wheel(at: egui::Vec2, value: f32) -> Hsva {
-    Hsva::new((-at.y.atan2(at.x) / std::f32::consts::TAU).rem_euclid(1.0), at.length().min(1.0), value, 1.0)
-}
-
-fn place(c: &Hsva) -> egui::Vec2 {
-    let angle = -c.h * std::f32::consts::TAU;
-    vec2(angle.cos(), angle.sin()) * c.s
-}
-
-/// The wheel, at the brightness `color` has. True when it was changed: by the pointer, or by the arrow keys while it has the
-/// focus.
-fn wheel(ui: &mut Ui, color: &mut Hsva) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(vec2(WHEEL, WHEEL), Sense::click_and_drag());
-    let (middle, radius) = (rect.center(), WHEEL / 2.0 - 3.0);
-    let mut changed = false;
-    if (resp.is_pointer_button_down_on() || resp.dragged())
-        && let Some(at) = resp.interact_pointer_pos()
-    {
-        // From black every hue would be black still: a wheel click there means the colour it shows.
-        let value = if color.v < 0.05 { 1.0 } else { color.v };
-        *color = on_wheel((at - middle) / radius, value);
-        changed = true;
-    }
-    if resp.has_focus() {
-        let locked = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() };
-        ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, locked));
-        let step = |key, by: f32| if ui.input_mut(|i| i.consume_key(Modifiers::NONE, key)) { by } else { 0.0 };
-        let turn = step(Key::ArrowRight, 0.02) + step(Key::ArrowLeft, -0.02);
-        let out = step(Key::ArrowUp, 0.05) + step(Key::ArrowDown, -0.05);
-        if turn != 0.0 || out != 0.0 {
-            (color.h, color.s) = ((color.h + turn).rem_euclid(1.0), (color.s + out).clamp(0.0, 1.0));
-            changed = true;
-        }
-    }
-    let now = code_of(color.to_srgb());
-    resp.widget_info(|| {
-        let mut info = egui::WidgetInfo::labeled(egui::Role::ColorWell, true, text("Color wheel"));
-        info.current_text_value = Some(now.clone());
-        info
-    });
-    let t = Tokens::current();
-    ui.painter().add(Shape::mesh(disc(middle, radius, color.v)));
-    let rim = if resp.has_focus() { Stroke::new(2.0, t.text) } else { Stroke::new(1.0, palette_outline(&t)) };
-    ui.painter().circle_stroke(middle, radius, rim);
-    let at = middle + place(color) * radius;
-    ui.painter().circle(at, 6.0, rgb(color.to_srgb()), Stroke::new(3.0, Color32::BLACK));
-    ui.painter().circle_stroke(at, 6.0, Stroke::new(1.5, Color32::WHITE));
-    changed
-}
-
-fn disc(middle: Pos2, radius: f32, value: f32) -> Mesh {
-    const AROUND: u32 = 72;
-    const OUT: u32 = 8;
-    let mut mesh = Mesh::default();
-    for ring in 0..=OUT {
-        for k in 0..=AROUND {
-            let c = Hsva::new(k as f32 / AROUND as f32, ring as f32 / OUT as f32, value, 1.0);
-            mesh.colored_vertex(middle + place(&c) * radius, rgb(c.to_srgb()));
-            if ring > 0 && k > 0 {
-                let (b, a) = (ring * (AROUND + 1) + k, (ring - 1) * (AROUND + 1) + k);
-                mesh.add_triangle(a - 1, a, b);
-                mesh.add_triangle(a - 1, b, b - 1);
-            }
-        }
-    }
-    mesh
-}
-
-/// Beside the wheel: brightness, the code, and the colour it was.
+/// Beside the flower: the colour it was, its hue and saturation for the colours between the petals, and its code.
 fn side(app: &mut SoundApp, ui: &mut Ui, p: &mut Picker) {
     let t = Tokens::current();
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
     let half = pos2(r.center().x, r.max.y);
     ui.painter().rect_filled(Rect::from_min_max(r.min, half), 0.0, rgb(p.was));
-    ui.painter().rect_filled(Rect::from_min_max(pos2(half.x, r.min.y), r.max), 0.0, rgb(p.color.to_srgb()));
+    ui.painter().rect_filled(Rect::from_min_max(pos2(half.x, r.min.y), r.max), 0.0, rgb(p.color.srgb()));
     ui.painter().rect_stroke(r, 0.0, Stroke::new(1.0, palette_outline(&t)), StrokeKind::Inside);
     ui.label(egui::RichText::new(text("Before / now")).small());
-    let id = ui.label(text("Brightness (%)")).id;
-    let mut bright = f64::from(p.color.v * 100.0).round();
-    ui.spacing_mut().slider_width = 100.0;
-    if crate::widgets::FineSlider::new(&mut bright, 0.0..=100.0).integer().show(ui).labelled_by(id).changed() {
-        p.color.v = (bright / 100.0) as f32;
+    ui.spacing_mut().slider_width = 92.0;
+    let (mut hue, mut saturation) = (f64::from(p.color.hue()).round(), f64::from(p.color.saturation() * 100.0).round());
+    let id = ui.label(text("Hue")).id;
+    let mut turned = crate::widgets::FineSlider::new(&mut hue, 0.0..=360.0).integer().show(ui).labelled_by(id).changed();
+    let id = ui.label(text("Saturation (%)")).id;
+    turned |= crate::widgets::FineSlider::new(&mut saturation, 0.0..=100.0).integer().show(ui).labelled_by(id).changed();
+    if turned {
+        p.color.tint(hue as f32, (saturation / 100.0) as f32);
         paint(app, p);
     }
     ui.horizontal(|ui| {
         let id = ui.label(text("Code")).id;
-        let mut code = p.code.clone().unwrap_or_else(|| code_of(p.color.to_srgb()));
+        let mut code = p.code.clone().unwrap_or_else(|| code_of(p.color.srgb()));
         let field = ui.add(egui::TextEdit::singleline(&mut code).desired_width(76.0).char_limit(7)).labelled_by(id);
         if field.changed() {
             if let Some(c) = parse(&code) {
-                p.color = hsv(c);
+                p.color.take(c);
                 paint(app, p);
             }
             p.code = Some(code);
@@ -275,7 +217,7 @@ fn side(app: &mut SoundApp, ui: &mut Ui, p: &mut Picker) {
         let tracks: Vec<u64> = p.tracks.iter().map(|t| t.0).collect();
         let _ = app.run("track.color", json!({"tracks": tracks, "color": "default"}));
         if let Some(t) = p.tracks.first().and_then(|t| app.engine.session().track(*t)) {
-            p.color = hsv(t.color);
+            p.color.take(t.color);
         }
     }
 }
@@ -301,7 +243,7 @@ fn swatches(ui: &mut Ui, now: [u8; 3]) -> Option<[u8; 3]> {
 
 /// The user's own colours: a click takes one, a right click forgets it, and + keeps the colour shown.
 fn own_colors(app: &mut SoundApp, ui: &mut Ui, p: &mut Picker) {
-    let now = p.color.to_srgb();
+    let now = p.color.srgb();
     ui.label(egui::RichText::new(text("My Colors")).small());
     ui.horizontal_wrapped(|ui| {
         let (mut take, mut forget) = (None, None);
@@ -333,7 +275,7 @@ fn own_colors(app: &mut SoundApp, ui: &mut Ui, p: &mut Picker) {
             app.ui.my_colors.remove(i);
         }
         if let Some(c) = take {
-            p.color = hsv(c);
+            p.color.take(c);
             paint(app, p);
         }
     });
@@ -357,7 +299,7 @@ pub(crate) fn command(app: &mut SoundApp, p: &Value) -> Result<Value, String> {
         _ => {}
     }
     let shown = app.track_color.as_ref();
-    Ok(json!({"open": shown.is_some(), "tracks": shown.map(|p| p.tracks.clone()), "color": shown.map(|p| p.color.to_srgb())}))
+    Ok(json!({"open": shown.is_some(), "tracks": shown.map(|p| p.tracks.clone()), "color": shown.map(|p| p.color.srgb())}))
 }
 
 #[cfg(test)]
@@ -365,13 +307,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_color_has_one_place_on_the_wheel_and_one_code() {
+    fn a_color_has_one_code() {
         for c in [[255, 0, 0], [12, 200, 90], [80, 80, 255], [201, 199, 3]] {
-            let hsva = hsv(c);
-            assert_eq!(on_wheel(place(&hsva), hsva.v).to_srgb(), c);
             assert_eq!(parse(&code_of(c)), Some(c));
         }
-        assert_eq!(on_wheel(vec2(9.0, 0.0), 1.0).to_srgb(), [255, 0, 0], "past the rim is the rim");
         for wrong in ["", "#12", "12345g", "#1234567", "é1234"] {
             assert_eq!(parse(wrong), None, "{wrong}");
         }

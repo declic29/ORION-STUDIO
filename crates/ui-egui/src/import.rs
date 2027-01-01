@@ -566,7 +566,7 @@ fn finish(app: &mut SoundApp) {
     // Placed under the caller's folders too: the command checks the path again.
     if let Some(result) = file_access::confine(job.roots.as_ref(), || run_now(app, job.kind, job.params.clone())) {
         app.ui.status = if job.kind == Kind::Movie {
-            movie_status(&name, &result)
+            movie_status(&name, &result) + &rate_note(app, &result)
         } else if linking {
             crate::localized_format!("Linked {name}", name = name)
         } else {
@@ -620,6 +620,10 @@ fn movie_status(name: &str, result: &Value) -> String {
     if let Some(why) = result.get("video_error").and_then(Value::as_str) {
         return only_sound_status(name, why);
     }
+    if result.pointer("/video/info/decodable").and_then(Value::as_bool) == Some(false) {
+        let codec = result.pointer("/video/info/codec_detail").and_then(Value::as_str).unwrap_or_default();
+        return crate::localized_format!("{name}: imported, but its {codec} picture can't be shown", name = name, codec = codec);
+    }
     let has_audio = result.pointer("/video/info/has_audio").and_then(Value::as_bool) == Some(true);
     match result.get("audio_error").and_then(Value::as_str) {
         Some(why) if has_audio => {
@@ -627,6 +631,24 @@ fn movie_status(name: &str, result: &Value) -> String {
         }
         _ => crate::localized_format!("Imported {name}", name = name),
     }
+}
+
+/// What to add when the movie's frame rate isn't the session's: its timecode would not count the movie's pictures.
+fn rate_note(app: &SoundApp, result: &Value) -> String {
+    let Some(movie) = result.pointer("/video/info/frame_rate").and_then(Value::as_f64).filter(|r| *r > 0.0) else { return String::new() };
+    let s = app.engine.session();
+    let session = s.sample_rate.as_f64() / s.frame_rate.samples_per_frame(s.sample_rate);
+    if (movie - session).abs() < 0.02 {
+        return String::new();
+    }
+    let movie = format!("{movie:.2}").trim_end_matches('0').trim_end_matches('.').to_owned();
+    let movie = crate::localization::current_language().localize_decimal(&movie);
+    let said = crate::localized_format!(
+        "the film runs at {movie} pictures a second, the timecode at {session}: see Setup › Session",
+        movie = movie,
+        session = s.frame_rate.label()
+    );
+    format!(" · {said}")
 }
 
 /// The status line for a movie whose picture could not be used, because of `why`.
@@ -1090,6 +1112,8 @@ mod tests {
         assert_eq!(status, "long.mp4: imported without its soundtrack, which could not be used: too long to hold in memory");
         let silent = json!({"video": {"info": {"has_audio": false}}, "audio": null, "audio_error": "no audio"});
         assert_eq!(movie_status("silent.mp4", &silent), "Imported silent.mp4");
+        let unseen = json!({"video": {"info": {"has_audio": true, "decodable": false, "codec_detail": "MPEG-4"}}, "audio": {}, "audio_error": null});
+        assert_eq!(movie_status("old.mp4", &unseen), "old.mp4: imported, but its MPEG-4 picture can't be shown");
         let whole = json!({"video": {"info": {"has_audio": true}}, "audio": {}, "audio_error": null});
         assert_eq!(movie_status("whole.mp4", &whole), "Imported whole.mp4");
     }

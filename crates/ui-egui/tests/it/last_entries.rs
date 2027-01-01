@@ -169,6 +169,17 @@ fn disk_allocation_chooses_a_folder_for_all_tracks_or_one() {
     h.run_steps(3);
     let set = h.state_mut().engine.execute("setup.disk_allocation", &json!({})).unwrap();
     assert_eq!(set["tracks"][1]["path"], "Audio Files");
+    // Both at once, by the selection, and back together.
+    let ids: Vec<u64> = h.state().engine.session().tracks.iter().map(|t| t.id.0).collect();
+    run(&mut h, "edit.select", json!({"tracks": ids}));
+    h.get_by_role_and_label(Role::Button, "Choose for the 2 selected tracks…").click();
+    h.run_steps(3);
+    let set = h.state_mut().engine.execute("setup.disk_allocation", &json!({})).unwrap();
+    assert!(set["tracks"].as_array().unwrap().iter().all(|t| t["path"] == path.as_str()), "{set}");
+    h.get_by_role_and_label(Role::Button, "Same Folder for Every Track").click();
+    h.run_steps(3);
+    let set = h.state_mut().engine.execute("setup.disk_allocation", &json!({})).unwrap();
+    assert!(set["tracks"].as_array().unwrap().iter().all(|t| t["path"] == "Audio Files"), "{set}");
 }
 
 #[test]

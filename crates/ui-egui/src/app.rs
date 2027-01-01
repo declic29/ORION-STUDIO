@@ -746,7 +746,6 @@ impl SoundApp {
         crate::dashboard::show(self, &ctx);
         crate::track_widths::show(self, &ctx);
         crate::machine::show(self, &ctx);
-        crate::surface::window::show(self, &ctx);
         crate::phone::window::show(self, &ctx);
         crate::peripherals::show(self, &ctx);
         crate::click_window::show(self, &ctx);

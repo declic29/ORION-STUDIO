@@ -68,9 +68,9 @@ fn the_wheel_opens_on_the_strip_and_one_drag_is_one_undo_step() {
     let at = strip(&h, 1);
     click(&mut h, at);
     assert_eq!(state(&mut h)["open"], true);
-    let wheel = h.get_by_role_and_label(Role::ColorWell, "Color wheel").rect();
-    // Red is on the right, full at the rim.
-    let rim = wheel.center() + vec2(wheel.width() / 2.0 + 20.0, 0.0);
+    let wheel = h.get_by_role_and_label(Role::ColorWell, "Color flower").rect();
+    // The coral petal is on the right.
+    let rim = wheel.center() + vec2(54.0, 0.0);
     button(&mut h, wheel.center() + vec2(0.0, -30.0), PointerButton::Primary, true);
     for k in 1..=5 {
         h.hover_at(wheel.center() + vec2(0.0, -30.0) + (rim - wheel.center() + vec2(0.0, 30.0)) * (k as f32 / 5.0));
@@ -79,7 +79,7 @@ fn the_wheel_opens_on_the_strip_and_one_drag_is_one_undo_step() {
     assert_ne!(colors(&h)[1], OLD, "it is coloured while the pointer moves");
     button(&mut h, rim, PointerButton::Primary, false);
     let [r, g, b] = colors(&h)[1];
-    assert!(r > 190 && g < 5 && b < 5, "{r} {g} {b}");
+    assert!(r > 230 && g < 130 && b < 100, "{r} {g} {b}");
     assert_eq!((colors(&h)[0], colors(&h)[2]), (OLD, OLD));
     assert_eq!(state(&mut h)["open"], true, "it stays for another try");
     h.state_mut().run("edit.undo", json!({})).unwrap();
@@ -89,7 +89,7 @@ fn the_wheel_opens_on_the_strip_and_one_drag_is_one_undo_step() {
     // Work goes on beside it: a press elsewhere leaves it, and it is dragged away by its title.
     click(&mut h, pos2(900.0, 800.0));
     assert_eq!(state(&mut h)["open"], true);
-    let before = h.get_by_role_and_label(Role::ColorWell, "Color wheel").rect();
+    let before = h.get_by_role_and_label(Role::ColorWell, "Color flower").rect();
     let title = before.center_top() - vec2(0.0, 36.0);
     button(&mut h, title, PointerButton::Primary, true);
     for k in 1..=5 {
@@ -97,14 +97,14 @@ fn the_wheel_opens_on_the_strip_and_one_drag_is_one_undo_step() {
         h.run_steps(2);
     }
     button(&mut h, title + vec2(300.0, 200.0), PointerButton::Primary, false);
-    let moved = h.get_by_role_and_label(Role::ColorWell, "Color wheel").rect();
+    let moved = h.get_by_role_and_label(Role::ColorWell, "Color flower").rect();
     assert!((moved.min - before.min - vec2(300.0, 200.0)).length() < 2.0, "{before:?} {moved:?}");
     // Another track's colour: the same window, where it was put.
     let at = strip(&h, 0);
     click(&mut h, at);
     let kick = h.state().engine.session().tracks[0].id.0;
     assert_eq!(state(&mut h)["tracks"], json!([kick]));
-    assert_eq!(h.get_by_role_and_label(Role::ColorWell, "Color wheel").rect(), moved);
+    assert_eq!(h.get_by_role_and_label(Role::ColorWell, "Color flower").rect(), moved);
     // The cross in its corner closes it.
     let window = moved.expand(400.0);
     let cross = h.get_all_by_role(Role::Button).map(|n| (n.accesskit_node().label().unwrap_or_default(), n.rect()));
@@ -133,7 +133,7 @@ fn a_click_on_one_of_several_selected_tracks_colours_them_all() {
     h.run_steps(2);
     assert_eq!(h.state().ui.my_colors.len(), 1);
     // The keyboard turns the wheel.
-    h.get_by_role_and_label(Role::ColorWell, "Color wheel").focus();
+    h.get_by_role_and_label(Role::ColorWell, "Color flower").focus();
     h.run_steps(2);
     h.state_mut().run("track.color", json!({"tracks": ids, "color": [200, 40, 40]})).unwrap();
     h.run_steps(2);
@@ -178,7 +178,7 @@ fn the_window_renames_the_track_that_was_clicked() {
     h.key_press(egui::Key::Enter);
     h.run_steps(3);
     assert_eq!(h.state().engine.session().track(id).unwrap().name, "Voix");
-    h.get_by_role_and_label(Role::ColorWell, "Color wheel");
+    h.get_by_role_and_label(Role::ColorWell, "Color flower");
     h.state_mut().run("edit.undo", json!({})).unwrap();
     assert_ne!(h.state().engine.session().track(id).unwrap().name, "Voix", "one undo step");
 }

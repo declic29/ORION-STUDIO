@@ -171,7 +171,6 @@ impl Drop for Link {
 /// The surfaces as they are used now.
 #[derive(Default)]
 pub(crate) struct Surface {
-    pub(crate) open: bool,
     pub(crate) view: window::View,
     links: Vec<Link>,
     looked_at: Option<f64>,
@@ -196,6 +195,11 @@ pub(crate) struct Surface {
 }
 
 impl Surface {
+    /// How many surfaces are connected now.
+    pub(crate) fn connected(&self) -> usize {
+        self.links.iter().filter(|l| l.trouble.is_none() && (l.input.is_some() || l.output.is_some())).count()
+    }
+
     /// Whether a fader is in hand: the undo step stays open and automation is written, as with the mouse.
     pub(crate) fn holds(&self) -> bool {
         !self.held.is_empty() || !self.remote.is_empty()

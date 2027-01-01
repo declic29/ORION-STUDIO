@@ -103,3 +103,8 @@ The FreeBSD build uses [Storytold’s CPAL 0.18.2 fork](https://github.com/story
 ## Audio thread priority
 
 Linux builds use [thread-priority 3.1.1](https://crates.io/crates/thread-priority/3.1.1) by Victor Polevoy (MIT) to ask for realtime priority. Its licence is in `NOTICE`.
+
+## Track colour flower
+
+`crates/ui-egui/src/blossom.rs` draws the track colour picker after the lotus shape, the colours, the measures and the opening of
+[BlossomColorPicker](https://github.com/dayflow-js/BlossomColorPicker) by Jayce Li (MIT), written again in Rust. Its licence is in `NOTICE`.

@@ -336,14 +336,16 @@ fn toggle_keys(app: &mut SoundApp, ui: &mut Ui, track: &Track, head: Rect) {
     let is_master = track.kind == TrackKind::Master;
     if h >= 37.0 && !is_master {
         let (records, mixes) = (track.kind.has_playlist(), true);
-        let implied = orion_mix::solo_mutes(app.engine.session(), track);
+        // A Video track has no sound: it only records, by hand, to be switched off again. Its mute hides the picture.
+        let video = track.kind == TrackKind::Video;
+        let implied = !video && orion_mix::solo_mutes(app.engine.session(), track);
         let record_safe = orion_engine::record_safe::is_on(app.engine.session(), id);
         let keys = [
-            (HeaderKey::Rec, m.record_arm, false, "mix.record_arm", records),
-            (HeaderKey::Input, m.input_monitor, false, "mix.input_monitor", records),
-            (HeaderKey::Solo, m.solo, false, "mix.solo", mixes),
+            (HeaderKey::Rec, m.record_arm, false, "mix.record_arm", records && (!video || m.record_arm)),
+            (HeaderKey::Input, m.input_monitor, false, "mix.input_monitor", records && (!video || m.input_monitor)),
+            (HeaderKey::Solo, m.solo, false, "mix.solo", mixes && (!video || m.solo)),
             (HeaderKey::Mute, m.mute, implied, "mix.mute", mixes),
-            (HeaderKey::Mix, false, false, "window.mix_track", track.kind != TrackKind::Video),
+            (HeaderKey::Mix, false, false, "window.mix_track", !video),
         ];
         for (i, (key, lit, implied, cmd, shown)) in keys.into_iter().enumerate() {
             if !shown {
@@ -357,10 +359,10 @@ fn toggle_keys(app: &mut SoundApp, ui: &mut Ui, track: &Track, head: Rect) {
                 _ => KeyLook::Off,
             };
             let resp = header_toggle(ui, at(20.0 + i as f32 * 21.0, 20.0, 17.0, 16.0), id, &track.name, key, look);
-            let video = track.kind == TrackKind::Video;
             let resp = match key {
                 HeaderKey::Rec => resp.on_hover_text(crate::solo_mute::record_hint(video, safe)),
                 HeaderKey::Input => resp.on_hover_text(crate::solo_mute::record_input_hint(video)),
+                HeaderKey::Mute if video => resp.on_hover_text(crate::localization::text("Hides this track's picture")),
                 HeaderKey::Solo | HeaderKey::Mute | HeaderKey::Mix => resp,
             };
             if key == HeaderKey::Solo && m.solo_safe {
@@ -393,7 +395,7 @@ fn view_selector(app: &mut SoundApp, ui: &mut Ui, track: &Track, head: Rect, ins
     let is_master = track.kind == TrackKind::Master;
     let view_y = if is_master { 20.0 } else { 39.0 };
     let view_min_h = if is_master { 37.0 } else { 58.0 };
-    if h >= view_min_h {
+    if h >= view_min_h && track.kind != TrackKind::Video {
         let vresp = header_selector(
             ui,
             at(17.0 + inset, view_y, 105.0 - inset, 17.0),
@@ -424,7 +426,7 @@ fn view_selector(app: &mut SoundApp, ui: &mut Ui, track: &Track, head: Rect, ins
 
 /// Freeze, voice and automation mode.
 fn voice_row(app: &mut SoundApp, ui: &mut Ui, track: &Track, head: Rect, inset: f32) {
-    if track.kind == TrackKind::Master {
+    if matches!(track.kind, TrackKind::Master | TrackKind::Video) {
         return;
     }
     let t = Tokens::current();

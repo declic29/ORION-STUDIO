@@ -10,7 +10,7 @@
 //!   Matroska pictures return [`VideoError::Unsupported`] at open.
 //!
 //! Picture codecs: H.264 / AVC (Baseline, Main, High; progressive 8-bit 4:2:0; CAVLC and CABAC),
-//! Apple ProRes (422 Proxy/LT/Standard/HQ, 4444/XQ) and Motion JPEG (`jpeg`/`mjpa`).
+//! H.265 / HEVC, VP9 and AV1 (8 and 10 bits), Apple ProRes (422 Proxy/LT/Standard/HQ, 4444/XQ) and Motion JPEG (`jpeg`/`mjpa`).
 //!
 //! ## Origin
 //!

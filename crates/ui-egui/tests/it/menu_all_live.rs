@@ -194,7 +194,7 @@ fn the_control_surfaces_window_gives_keys_other_commands() {
     h.run_steps(2);
     h.get_by_label("Command for F1");
     h.get_by_label("Clear All Solos").scroll_to_me();
-    h.run_steps(2);
+    h.run_steps(30);
     h.get_by_label("Clear All Solos").click();
     h.run_steps(2);
     assert_eq!(h.state().ui.surfaces.keys.get(&54).map(String::as_str), Some("mix.clear_solos"));

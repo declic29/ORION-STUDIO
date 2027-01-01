@@ -108,72 +108,192 @@ fn disk_usage(app: &mut SoundApp, ctx: &egui::Context) {
     app.ui.show_disk_usage = open;
 }
 
+/// The folder a track was given for its takes, as the session keeps it.
+fn own_folder(session: &orion_model::Session, track: orion_model::TrackId) -> Option<&str> {
+    session.edit.flags.iter().find_map(|f| f.strip_prefix(&format!("disk.track.{}=", track.0)))
+}
+
+/// What Disk Allocation was asked for: the track (none: all of them) and its folder; an empty one goes back to the default.
+type FolderChoice = (Option<u64>, String);
+
 /// Setup › Disk Allocation: the folder new takes go into, for all tracks and for each.
 fn disk_allocation(app: &mut SoundApp, ctx: &egui::Context) {
     use crate::localization::text;
-    let mut open = app.ui.show_disk_allocation;
-    // The track (none: all of them) and the folder chosen; an empty one goes back to the default.
-    let mut chosen: Option<(Option<u64>, String)> = None;
-    settings(ctx, &mut open, "Disk Allocation", 640.0, |ui| {
-        form::note(ui, text("Where new recordings go. They stay there when the session is saved."));
-        let rows = app.engine.execute("setup.disk_allocation", &json!({})).unwrap_or_default();
-        let root = rows["root"].as_str().filter(|p| std::path::Path::new(p).is_absolute()).map(str::to_owned);
-        chosen = form::card(ui, |ui| folder_row(app, ui, None, text("All tracks"), root.as_deref(), text("The session's folder")));
-        let session = app.engine.session_arc();
-        let audio: Vec<_> = session.tracks.iter().filter(|t| t.kind == orion_model::TrackKind::Audio).collect();
-        if audio.is_empty() {
-            return;
-        }
-        form::section(ui, text("Tracks"), |ui| {
-            for t in audio {
-                let own = session.edit.flags.iter().find_map(|f| f.strip_prefix(&format!("disk.track.{}=", t.id.0)));
-                if let Some(c) = folder_row(app, ui, Some(t.id.0), &t.name, own, text("As for all tracks")) {
-                    chosen = Some(c);
+    if !app.ui.show_disk_allocation {
+        return;
+    }
+    let rows = app.engine.execute("setup.disk_allocation", &json!({})).unwrap_or_default();
+    let root = rows["root"].as_str().filter(|p| std::path::Path::new(p).is_absolute()).map(str::to_owned);
+    let session = app.engine.session_arc();
+    let audio: Vec<_> = session.tracks.iter().filter(|t| t.kind == orion_model::TrackKind::Audio).collect();
+    let own = audio.iter().filter(|t| own_folder(&session, t.id).is_some()).count();
+    // Where the session is saved, which is where its takes go by default.
+    let home = app.engine.path.as_deref().and_then(|p| std::path::Path::new(p).parent()).and_then(std::path::Path::to_str).map(str::to_owned);
+    let chosen: std::cell::RefCell<Vec<FolderChoice>> = Default::default();
+    let mut open = true;
+    let window = crate::banded::Banded {
+        id: "Disk Allocation",
+        title: text("Disk Allocation"),
+        width: 680.0,
+        picture: ("disks", include_bytes!("../../../../assets/dialogs/disks.png"), 1000.0 / 752.0),
+        about: text("The folder where each track's new recordings are written."),
+        dot: None,
+    };
+    let room = (ctx.content_rect().height() - 260.0).clamp(140.0, 460.0);
+    let picks = app.services.pick_folder.is_some();
+    window.show(
+        ctx,
+        &mut open,
+        app,
+        |app, ui| {
+            egui::ScrollArea::vertical().id_salt("disk_allocation").max_height(room).auto_shrink([false, true]).show(ui, |ui| {
+                form::section(ui, text("For all tracks"), |ui| {
+                    chosen.borrow_mut().extend(folder_row(app, ui, None, (text("All tracks"), None), root.as_deref(), text("The session's folder")));
+                    if let Some(folder) = root.as_deref().or(home.as_deref()) {
+                        room_row(ui, folder);
+                    }
+                });
+                if audio.is_empty() {
+                    return;
+                }
+                form::section(ui, text("Tracks"), |ui| {
+                    for t in &audio {
+                        let name = (t.name.as_str(), Some(crate::theme::rgb(t.color)));
+                        chosen.borrow_mut().extend(folder_row(app, ui, Some(t.id.0), name, own_folder(&session, t.id), text("As for all tracks")));
+                    }
+                });
+            });
+        },
+        |app, ui| {
+            let picked: Vec<_> = audio.iter().filter(|t| session.edit.selected_tracks.contains(&t.id)).collect();
+            let label = crate::localized_format!("Choose for the {n} selected tracks…", n = picked.len());
+            if picks && picked.len() > 1 && ui.button(label).clicked() {
+                let start = picked.first().and_then(|t| own_folder(&session, t.id)).or(root.as_deref()).unwrap_or_default();
+                if let Some(folder) = picked_folder(app, start) {
+                    chosen.borrow_mut().extend(picked.iter().map(|t| (Some(t.id.0), folder.clone())));
                 }
             }
-        });
-    });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let hint = text("Every track records where all tracks do again");
+                if ui.add_enabled(own > 0, egui::Button::new(text("Same Folder for Every Track"))).on_hover_text(hint).clicked() {
+                    chosen.borrow_mut().extend(audio.iter().filter(|t| own_folder(&session, t.id).is_some()).map(|t| (Some(t.id.0), String::new())));
+                }
+                let said = if own == 0 {
+                    text("No track has a folder of its own").to_owned()
+                } else {
+                    crate::localized_format!("{n} with a folder of their own", n = own)
+                };
+                ui.label(egui::RichText::new(said).color(Tokens::current().text_dim));
+            });
+        },
+    );
     app.ui.show_disk_allocation = open;
-    if let Some((track, path)) = chosen {
+    for (track, path) in chosen.into_inner() {
         let mut params = json!({"path": path});
         if let Some(track) = track {
             params["track"] = json!(track);
         }
-        let _ = app.run("setup.disk_allocation", params);
+        if let Err(e) = app.run("setup.disk_allocation", params) {
+            app.ui.say(crate::localization::error_text(&e));
+        }
     }
 }
 
-/// A row of Disk Allocation; the folder chosen in it.
+/// The folder the user picks, starting in `start`.
+fn picked_folder(app: &SoundApp, start: &str) -> Option<String> {
+    let picked = app.services.pick_folder.as_ref().and_then(|pick| pick(std::path::Path::new(start)));
+    picked.and_then(|p| p.to_str().map(str::to_owned))
+}
+
+/// How much room the disk of `folder` has, as a bar.
+fn room_row(ui: &mut egui::Ui, folder: &str) {
+    use crate::localization::text;
+    let Some((free, total)) = disk_room(ui.ctx(), std::path::Path::new(folder)) else { return };
+    let t = Tokens::current();
+    let gb = |bytes: u64| format!("{:.0}", bytes as f64 / 1e9);
+    form::row(ui, text("Room on the disk"), |ui, _| {
+        let words = crate::localized_format!("{free} GB free of {total}", free = gb(free), total = gb(total));
+        ui.label(egui::RichText::new(words).color(t.text_dim));
+        let used = 1.0 - (free as f64 / total.max(1) as f64) as f32;
+        let (r, _) = ui.allocate_exact_size(vec2(180.0, 8.0), Sense::hover());
+        ui.painter().rect_filled(r, 4.0, t.slot_bg);
+        let color = if used > 0.95 {
+            t.meter_red
+        } else if used > 0.85 {
+            t.meter_yellow
+        } else {
+            t.accent
+        };
+        ui.painter().rect_filled(r.with_max_x(r.min.x + r.width() * used.clamp(0.02, 1.0)), 4.0, color);
+    });
+}
+
+/// The free and the whole room of the disk that `path` is on, as read a few seconds ago at most. Read on a thread of its
+/// own: a network disk that doesn't answer can take long. `None` until it is known.
+fn disk_room(ctx: &egui::Context, path: &std::path::Path) -> Option<(u64, u64)> {
+    #[derive(Default)]
+    struct Read {
+        at: Option<std::time::Instant>,
+        reading: bool,
+        room: Option<(u64, u64)>,
+    }
+    let id = egui::Id::unique(("disk room", path));
+    let read: Arc<std::sync::Mutex<Read>> = ctx.data_mut(|d| Arc::clone(d.get_temp_mut_or_default(id)));
+    let mut now = read.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !now.reading && now.at.is_none_or(|at| at.elapsed().as_secs() >= 5) && cfg!(not(target_arch = "wasm32")) {
+        now.reading = true;
+        let (read, ctx, path) = (Arc::clone(&read), ctx.clone(), path.to_owned());
+        std::thread::spawn(move || {
+            let room = orion_mix::disk_room(&path);
+            let mut done = read.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            *done = Read { at: Some(std::time::Instant::now()), reading: false, room };
+            ctx.request_repaint();
+        });
+    }
+    now.room
+}
+
+/// A row of Disk Allocation: the name, with the track's color, the folder, and its keys; the folder chosen in it.
 fn folder_row(
     app: &SoundApp,
     ui: &mut egui::Ui,
     track: Option<u64>,
-    name: &str,
+    (name, color): (&str, Option<Color32>),
     folder: Option<&str>,
     default: &str,
-) -> Option<(Option<u64>, String)> {
+) -> Option<FolderChoice> {
     use crate::localization::text;
     let there = folder.is_none_or(|f| std::path::Path::new(f).is_dir());
     let t = Tokens::current();
-    let shown = egui::RichText::new(folder.unwrap_or(default)).color(if there { t.text_dim } else { t.meter_red });
+    let ink = match folder {
+        _ if !there => t.meter_red,
+        Some(_) => t.text,
+        None => t.text_dim,
+    };
     let named = |ui: &mut egui::Ui, label: &str| {
         let resp = ui.button(text(label));
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}, {name}", text(label))));
         resp.clicked()
     };
+    let left = ui.max_rect().min.x;
     form::row(ui, name, |ui, _| {
+        if let Some(color) = color {
+            let bar = egui::Rect::from_center_size(egui::pos2(left - 8.0, ui.max_rect().center().y), vec2(4.0, 16.0));
+            // In the margin of the card.
+            ui.painter().rect_filled(bar, 1.0, color);
+        }
         let mut chosen = None;
         if app.services.pick_folder.is_some() && named(ui, "Choose…") {
-            let start = std::path::Path::new(folder.unwrap_or_default());
-            let picked = app.services.pick_folder.as_ref().and_then(|pick| pick(start));
-            chosen = picked.and_then(|p| p.to_str().map(|p| (track, p.to_owned())));
+            chosen = picked_folder(app, folder.unwrap_or_default()).map(|p| (track, p));
         }
         if folder.is_some() && named(ui, "Default") {
             chosen = Some((track, String::new()));
         }
-        let label = ui.add(egui::Label::new(shown).truncate());
+        let label = ui.add(egui::Label::new(egui::RichText::new(folder.unwrap_or(default)).color(ink)).truncate());
         if !there {
             label.on_hover_text(text("This folder isn't there: recording goes into the session's folder"));
+        } else if let Some(folder) = folder {
+            label.on_hover_text(folder);
         }
         chosen
     })

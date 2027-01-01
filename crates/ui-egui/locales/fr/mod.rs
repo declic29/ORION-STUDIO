@@ -2705,6 +2705,34 @@ pub(super) fn translate(source: &str) -> Option<&'static str> {
         "Hardware Setup" => "Configuration matérielle",
         "MIDI Input Devices" => "Périphériques d'entrée MIDI",
         "Buffer and latency" => "Tampon et latence",
+        "For all tracks" => "Pour toutes les pistes",
+        "Room on the disk" => "Place sur le disque",
+        "{free} GB free of {total}" => "{free} Go libres sur {total}",
+        "Choose for the {n} selected tracks…" => "Choisir pour les {n} pistes sélectionnées…",
+        "Same Folder for Every Track" => "Même dossier pour toutes",
+        "Every track records where all tracks do again" => "Chaque piste enregistre de nouveau là où vont toutes les pistes",
+        "No track has a folder of its own" => "Aucune piste n'a son propre dossier",
+        "{n} with a folder of their own" => "{n} avec leur propre dossier",
+        "Connected surfaces: {surfaces} · MIDI inputs in use: {inputs}" => "Surfaces connectées : {surfaces} · entrées MIDI en service : {inputs}",
+        "Plays in time with other devices, or has them play in time with the session." => {
+            "Joue en même temps que d'autres appareils, ou les fait jouer en même temps que la session."
+        }
+        "Starts, stops and arms a recorder that speaks MIDI Machine Control." => {
+            "Lance, arrête et arme un enregistreur compatible MIDI Machine Control."
+        }
+        "Devices plugged in later show up by themselves." => "Un appareil branché plus tard apparaît tout seul.",
+        "Surface {n}" => "Surface {n}",
+        "Remove surface {n}" => "Retirer la surface {n}",
+        "Hides this track's picture" => "Masque l'image de cette piste",
+        "The folder where each track's new recordings are written." => "Le dossier où s'écrivent les nouvelles prises de chaque piste.",
+        "{name}: imported, but its {codec} picture can't be shown" => "{name} : importé, mais son image {codec} ne peut pas être affichée",
+        "the film runs at {movie} pictures a second, the timecode at {session}: see Setup › Session" => {
+            "le film est à {movie} images par seconde, le timecode à {session} : voir Configuration › Session"
+        }
+        "Color flower" => "Fleur de couleurs",
+        "Shade" => "Nuance",
+        "Hue" => "Teinte",
+        "Saturation (%)" => "Saturation (%)",
         "A bounce is already running" => "Un bounce est déjà en cours",
         "a clip on the timeline, which is removed too." => "un clip de la timeline, qui est aussi retiré.",
         "About" => "À propos",
@@ -5954,6 +5982,8 @@ macro_rules! error_templates {
 }
 
 error_templates! {
+    "{name} pictures can't be shown" => "les images {name} ne peuvent pas être affichées",
+    "{name} pictures can't be shown ({why})" => "les images {name} ne peuvent pas être affichées ({why})",
     "this MIDI input isn't there" => "cette entrée MIDI est absente",
     "the score can't be engraved" => "la partition ne peut pas être gravée",
     "no clef `{name}`" => "pas de clé « {name} »",

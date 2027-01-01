@@ -360,14 +360,35 @@ fn mjpeg_frame_size_is_capped_from_its_header_but_may_differ_from_the_track() {
     assert!(m.frame(1).is_ok(), "the untouched frame still decodes");
 }
 
+/// The left half blue and the right half red, as H.265 with 10 bits turned a quarter clockwise, and as VP9.
+#[test]
+fn films_from_phones_and_the_web_are_shown_upright() {
+    let (blue, red) = (|p: &[u8]| p[2] > 180 && p[0] < 90, |p: &[u8]| p[0] > 180 && p[2] < 90);
+    let turned = include_bytes!("data/hevc-10bit-turned.mp4").to_vec();
+    let straight = include_bytes!("data/vp9.mp4").to_vec();
+    for (bytes, codec, size, second) in [(turned, "hevc", (48, 64), (24, 56)), (straight, "vp9", (64, 48), (56, 24))] {
+        let mut m = Movie::open(bytes).unwrap();
+        assert!(m.info().decodable, "{codec}");
+        assert_eq!((m.info().codec.as_str(), (m.info().width, m.info().height)), (codec, size));
+        for frame in [m.frame(0).unwrap(), m.frame(7).unwrap(), m.thumbnail_at(0.5, 64).unwrap()] {
+            assert_eq!((frame.width, frame.height), size, "{codec}");
+            let at = |(x, y): (usize, usize)| &frame.rgba[(y * frame.width as usize + x) * 4..][..4];
+            let first = if codec == "hevc" { (24, 8) } else { (8, 24) };
+            assert!(blue(at(first)) && red(at(second)), "{codec}: {:?} {:?}", at(first), at(second));
+        }
+    }
+}
+
 #[test]
 fn unsupported_codec_opens_but_does_not_decode() {
     let mut mw = Mp4Writer::new(Cursor::new(Vec::new()), WriterOptions::new(Brand::Mp4)).unwrap();
     let t = mw.add_track(TrackConfig::new(SampleEntry::hevc(Default::default(), 64, 48), 24)).unwrap();
     mw.write_sample(t, WriteSample { data: &[0, 0, 0, 1, 0x40], duration: 1, composition_offset: 0, is_sync: true }).unwrap();
-    let bytes = mw.finish().unwrap().into_inner();
+    let mut bytes = mw.finish().unwrap().into_inner();
+    // No decoder goes by this name.
+    let at = bytes.windows(4).position(|w| w == b"hvc1" || w == b"hev1").unwrap();
+    bytes[at..at + 4].copy_from_slice(b"zzz1");
     let mut m = Movie::open(bytes).unwrap();
-    assert_eq!(m.info().codec, "hevc");
     assert!(!m.info().decodable);
     assert!(matches!(m.frame(0), Err(VideoError::Unsupported(_))));
     assert!(matches!(m.thumbnail_at(0.0, 20), Err(VideoError::Unsupported(_))));

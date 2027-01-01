@@ -35,6 +35,11 @@ impl View {
         self.choosing
     }
 
+    /// Keys run their commands again.
+    pub(crate) fn stop_waiting(&mut self) {
+        self.learning = false;
+    }
+
     /// Takes key `note` for the list when one is waited for.
     pub(super) fn learn(&mut self, note: u8) -> bool {
         if !std::mem::take(&mut self.learning) {
@@ -94,44 +99,23 @@ fn shown(label: &str, menu: &str) -> String {
     path.into_iter().chain([label]).map(text).collect::<Vec<_>>().join(" › ")
 }
 
-pub(crate) fn open(app: &mut SoundApp, value: Option<bool>) -> serde_json::Value {
-    app.surface.open = value.unwrap_or(!app.surface.open);
-    if app.surface.open {
-        app.surface.view.look();
-    }
-    serde_json::json!({"value": app.surface.open})
-}
-
-pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
-    let mut open_now = app.surface.open;
-    if !open_now {
-        app.surface.view.learning = false;
-        return;
-    }
-    let window = form::window(text("Control Surfaces"))
-        .id(egui::Id::unique("Control Surfaces"))
-        .default_pos(ctx.content_rect().center() - egui::vec2(330.0, 260.0));
-    let shown = window.open(&mut open_now).default_width(680.0).show(ctx, |ui| form::body(ui, |ui| contents(app, ui)));
-    crate::panels::escape_window(ctx, &shown, &mut open_now);
-    app.surface.open = open_now;
-}
-
 /// Looks for the ports there are, before the contents are shown.
 pub(crate) fn look(app: &mut SoundApp) {
     app.surface.view.look();
 }
 
 pub(crate) fn contents(app: &mut SoundApp, ui: &mut egui::Ui) {
-    form::section(ui, text("Surfaces"), |ui| {
-        units(app, ui);
-        form::note(ui, text("Faders, knobs and keys that speak Mackie Control (MCU). Put the surface in this mode first."));
-    });
+    ui.add_space(2.0);
+    heading(ui, "Surfaces");
+    units(app, ui);
+    form::note(ui, text("Faders, knobs and keys that speak Mackie Control (MCU). Put the surface in this mode first."));
+    ui.add_space(6.0);
     form::section(ui, text("Keys"), |ui| keys(app, ui));
 }
 
 fn port(ui: &mut egui::Ui, salt: (&str, usize), name: &str, value: &mut String, ports: &[String]) {
     let now = if value.is_empty() { text("None").to_owned() } else { value.clone() };
-    let combo = form::list(salt, now).width(170.0).show_ui(ui, |ui| {
+    let combo = form::list(salt, now).show_ui(ui, |ui| {
         ui.selectable_value(value, String::new(), text("None"));
         for p in ports {
             ui.selectable_value(value, p.clone(), p);
@@ -140,40 +124,52 @@ fn port(ui: &mut egui::Ui, salt: (&str, usize), name: &str, value: &mut String, 
     combo.response.accessible_name(name);
 }
 
+fn heading(ui: &mut egui::Ui, title: &str) {
+    ui.label(egui::RichText::new(text(title)).font(crate::theme::bold(12.5)).color(crate::theme::Tokens::current().text));
+}
+
+/// A card for each surface: its state, the MIDI ports it is on, and whether it is an extender.
 fn units(app: &mut SoundApp, ui: &mut egui::Ui) {
     let (inputs, outputs) = (app.surface.view.inputs.clone(), app.surface.view.outputs.clone());
     let states: Vec<Result<bool, String>> =
         app.surface.links.iter().map(|l| l.trouble.clone().map_or(Ok(l.input.is_some() || l.output.is_some()), Err)).collect();
-    let mut remove = None;
+    let t = crate::theme::Tokens::current();
     if app.ui.surfaces.units.is_empty() {
-        form::empty(ui, text("No surface yet. Detect finds the ones that are plugged in."));
-    } else {
-        egui::Grid::new("surfaces").num_columns(5).spacing([12.0, 8.0]).show(ui, |ui| {
-            for head in ["MIDI input", "MIDI output", "Extender", "Status", ""] {
-                ui.weak(if head.is_empty() { "" } else { text(head) });
-            }
-            ui.end_row();
-            for (i, unit) in app.ui.surfaces.units.iter_mut().enumerate() {
-                port(ui, ("surface_in", i), &crate::localized_format!("MIDI input of surface {n}", n = i + 1), &mut unit.input, &inputs);
-                port(ui, ("surface_out", i), &crate::localized_format!("MIDI output of surface {n}", n = i + 1), &mut unit.output, &outputs);
-                let hint = text("Eight strips only, without master fader and transport");
-                ui.add(egui::Checkbox::without_text(&mut unit.extender)).on_hover_text(hint).accessible_name(text("Extender"));
-                match states.get(i) {
-                    Some(Ok(true)) => ui.colored_label(egui::Color32::from_rgb(70, 170, 90), text("Connected")),
-                    Some(Err(why)) => ui.colored_label(egui::Color32::from_rgb(200, 80, 60), error_text(why)),
-                    _ => ui.label(text("Not connected")),
-                };
-                if ui.button(text("Remove")).clicked() {
+        form::card(ui, |ui| form::empty(ui, text("No surface yet. Detect finds the ones that are plugged in.")));
+    }
+    let mut remove = None;
+    for (i, unit) in app.ui.surfaces.units.iter_mut().enumerate() {
+        form::card(ui, |ui| {
+            form::row(ui, &crate::localized_format!("Surface {n}", n = i + 1), |ui, _| {
+                let name = crate::localized_format!("Remove surface {n}", n = i + 1);
+                if ui.button(text("Remove")).accessible_name(name).clicked() {
                     remove = Some(i);
                 }
-                ui.end_row();
-            }
+                match states.get(i) {
+                    Some(Ok(true)) => form::state(ui, t.meter_green, text("Connected")),
+                    Some(Err(why)) => form::state(ui, t.meter_red, &error_text(why)),
+                    _ => form::state(ui, t.border_light, text("Not connected")),
+                };
+            });
+            form::row(ui, text("MIDI input"), |ui, _| {
+                port(ui, ("surface_in", i), &crate::localized_format!("MIDI input of surface {n}", n = i + 1), &mut unit.input, &inputs);
+            });
+            form::row(ui, text("MIDI output"), |ui, _| {
+                port(ui, ("surface_out", i), &crate::localized_format!("MIDI output of surface {n}", n = i + 1), &mut unit.output, &outputs);
+            });
+            let hint = text("Eight strips only, without master fader and transport");
+            form::switch(ui, &mut unit.extender, text("Extender")).on_hover_text(hint);
         });
     }
     if let Some(i) = remove {
         app.ui.surfaces.units.remove(i);
     }
-    form::foot(ui, |ui| {
+}
+
+/// The foot of the page: what finds and adds surfaces.
+pub(crate) fn foot(app: &mut SoundApp, ui: &mut egui::Ui) {
+    let said = app.surface.view.said.clone();
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if ui.add(crate::widgets::primary_button(text("Detect"))).clicked() {
             let count = super::detect(app);
             app.surface.view.said = (count == 0).then(|| text("No other surface found. Add it by hand, and choose its MIDI ports.").to_owned());
@@ -182,7 +178,7 @@ fn units(app: &mut SoundApp, ui: &mut egui::Ui) {
             app.surface.view.look();
             app.ui.surfaces.units.push(Unit { extender: !app.ui.surfaces.units.is_empty(), ..Unit::default() });
         }
-        if let Some(said) = &app.surface.view.said {
+        if let Some(said) = said {
             form::note(ui, said);
         }
     });

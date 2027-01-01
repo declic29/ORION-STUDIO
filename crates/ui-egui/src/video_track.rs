@@ -966,10 +966,10 @@ pub fn movie_secs(s: &Session, clip_start: Samples, offset: Samples, at: Samples
     (at.saturating_sub(clip_start).saturating_add(offset) as f64 - sync) / s.sample_rate.as_f64().max(1.0)
 }
 
-/// The picture at `at`: the topmost active Video track with an unmuted clip there. The path is
+/// The picture at `at`: the topmost active, unmuted Video track with an unmuted clip there. The path is
 /// the movie's, or why it is offline.
 pub fn picture_at(s: &Session, at: Samples) -> Option<(MovieKey, Result<String, String>, f64, f64)> {
-    for t in s.tracks.iter().filter(|t| t.kind == orion_model::TrackKind::Video && !t.inactive) {
+    for t in s.tracks.iter().filter(|t| t.kind == orion_model::TrackKind::Video && !t.inactive && !t.mixer.mute) {
         for c in t.clips() {
             if c.muted || !c.range().contains(at) {
                 continue;

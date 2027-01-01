@@ -142,6 +142,7 @@ pub use routing::{
     plays_live_input, reads_bus, returns_behind, solo_mutes, uses_hardware,
 };
 use routing::{active_vca, processing_order, solo_muted_tracks};
+pub use stream::disk_room;
 pub use stream::playback_reading;
 #[cfg(not(target_arch = "wasm32"))]
 pub use stream::{MAX_STREAM_CHANNELS, open_streamed_audio, open_streamed_kept, open_streamed_mono};

@@ -42,6 +42,13 @@ pub(crate) fn open(app: &mut SoundApp, value: Option<bool>) -> serde_json::Value
     serde_json::json!({"value": app.peripherals.open})
 }
 
+/// Opens the window on the surfaces, or closes it when it shows them already.
+pub(crate) fn open_surfaces(app: &mut SoundApp, value: Option<bool>) -> serde_json::Value {
+    let there = app.peripherals.open && app.peripherals.tab == Tab::Surfaces;
+    app.peripherals.tab = Tab::Surfaces;
+    open(app, Some(value.unwrap_or(!there)))
+}
+
 /// Opens the window on `tab`, whatever it shows now.
 pub(crate) fn open_on(app: &mut SoundApp, tab: Tab) -> serde_json::Value {
     app.peripherals.tab = tab;
@@ -51,23 +58,54 @@ pub(crate) fn open_on(app: &mut SoundApp, tab: Tab) -> serde_json::Value {
 pub(crate) fn show(app: &mut SoundApp, ctx: &egui::Context) {
     end_test(app, ctx);
     let mut open_now = app.peripherals.open;
+    if !open_now || app.peripherals.tab != Tab::Surfaces {
+        app.surface.view.stop_waiting();
+    }
     if !open_now {
         return;
     }
-    let window =
-        form::window(text("Peripherals")).id(egui::Id::unique("Peripherals")).default_pos(ctx.content_rect().center() - egui::vec2(340.0, 280.0));
-    let shown = window.open(&mut open_now).default_width(680.0).show(ctx, |ui| {
-        form::dress(ui);
-        form::tabs(ui, &mut app.peripherals.tab, TABS.map(|(tab, name)| (tab, text(name))), |_| false);
-        form::body(ui, |ui| match app.peripherals.tab {
-            Tab::Surfaces => crate::surface::window::contents(app, ui),
-            Tab::Synchronization => synchronization(app, ui),
-            Tab::Machine => crate::machine::profile(app, ui),
-            Tab::Midi => midi(app, ui),
-        });
-    });
-    crate::panels::escape_window(ctx, &shown, &mut open_now);
+    let heard = app.midi_inputs.as_ref().map_or(0, |m| m.ports().iter().filter(|p| p.enabled && p.open).count());
+    let about =
+        crate::localized_format!("Connected surfaces: {surfaces} · MIDI inputs in use: {inputs}", surfaces = app.surface.connected(), inputs = heard);
+    let window = crate::banded::Banded {
+        id: "Peripherals",
+        title: text("Peripherals"),
+        width: 720.0,
+        picture: ("peripherals", include_bytes!("../../../assets/dialogs/peripherals.png"), 920.0 / 872.0),
+        about: &about,
+        dot: None,
+    };
+    // The same height on every tab, so that the window doesn't jump from one to the other.
+    let room = (ctx.content_rect().height() - 270.0).clamp(140.0, 440.0);
+    window.show(
+        ctx,
+        &mut open_now,
+        app,
+        |app, ui| {
+            form::tabs(ui, &mut app.peripherals.tab, TABS.map(|(tab, name)| (tab, text(name))), |_| false);
+            let page = egui::ScrollArea::vertical().id_salt(("peripherals", app.peripherals.tab as u8)).max_height(room).min_scrolled_height(room);
+            page.auto_shrink(false).show(ui, |ui| match app.peripherals.tab {
+                Tab::Surfaces => crate::surface::window::contents(app, ui),
+                Tab::Synchronization => synchronization(app, ui),
+                Tab::Machine => crate::machine::profile(app, ui),
+                Tab::Midi => midi(app, ui),
+            });
+        },
+        foot,
+    );
     app.peripherals.open = open_now;
+}
+
+/// The foot: what the tab is for, or the keys that act on it.
+fn foot(app: &mut SoundApp, ui: &mut egui::Ui) {
+    let said = match app.peripherals.tab {
+        Tab::Surfaces => return crate::surface::window::foot(app, ui),
+        Tab::Synchronization => "Plays in time with other devices, or has them play in time with the session.",
+        Tab::Machine => "Starts, stops and arms a recorder that speaks MIDI Machine Control.",
+        Tab::Midi => "Devices plugged in later show up by themselves.",
+    };
+    ui.set_min_height(26.0);
+    form::note(ui, text(said));
 }
 
 fn synchronization(app: &mut SoundApp, ui: &mut egui::Ui) {

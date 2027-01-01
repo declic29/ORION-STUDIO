@@ -239,6 +239,14 @@ fn installed_memory() -> Option<u64> {
     (total > 0).then_some(total)
 }
 
+/// The free room and the size of the disk that `path`, which is absolute, is on, in bytes. It asks the system about every
+/// disk, which can take long with one on a network that doesn't answer: not for the thread of the interface.
+pub fn disk_room(path: &std::path::Path) -> Option<(u64, u64)> {
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    let on = disks.iter().filter(|d| path.starts_with(d.mount_point())).max_by_key(|d| d.mount_point().as_os_str().len())?;
+    (on.total_space() > 0).then(|| (on.available_space(), on.total_space()))
+}
+
 /// The memory the app itself uses now, in bytes. It asks the system, so not every frame.
 pub fn process_memory() -> Option<u64> {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};

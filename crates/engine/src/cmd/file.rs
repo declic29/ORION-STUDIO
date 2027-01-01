@@ -145,7 +145,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Video...",
             ["File", "Import"],
             Some("Cmd+Ctrl+I"),
-            "{path, at?} — adds a Video track clip for the movie's picture (H.264, ProRes, Motion JPEG) and imports its audio onto a new track",
+            "{path, at?} — adds a Video track clip for the movie's picture (H.264, H.265, VP9, AV1, ProRes, Motion JPEG) and imports its audio onto a new track",
             always,
             |e, p| {
                 let path = str_param(p, "path").ok_or_else(|| bad("file.import_video", "`path` required"))?.to_string();

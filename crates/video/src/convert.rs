@@ -25,6 +25,10 @@ impl Matrix {
     pub fn new(bt709: bool, full_range: bool) -> Matrix {
         // Kr/Kb: 601 = 0.299/0.114, 709 = 0.2126/0.0722.
         let (kr, kb) = if bt709 { (0.2126f64, 0.0722f64) } else { (0.299, 0.114) };
+        Self::of(kr, kb, full_range)
+    }
+
+    fn of(kr: f64, kb: f64, full_range: bool) -> Matrix {
         let kg = 1.0 - kr - kb;
         let s = 65536.0;
         Matrix {
@@ -36,8 +40,11 @@ impl Matrix {
         }
     }
 
-    /// Choose by ITU-T H.273 matrix code (1 = 709, 5/6 = 601), else by picture height.
+    /// Choose by ITU-T H.273 matrix code (1 = 709, 5/6 = 601, 9/10 = 2020), else by picture height.
     pub fn for_code(matrix: u8, height: u32, full_range: bool) -> Matrix {
+        if matches!(matrix, 9 | 10) {
+            return Self::of(0.2627, 0.0593, full_range);
+        }
         let bt709 = match matrix {
             1 => true,
             5 | 6 => false,

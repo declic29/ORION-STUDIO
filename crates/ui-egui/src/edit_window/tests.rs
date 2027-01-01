@@ -9586,3 +9586,34 @@ fn undo_while_a_tempo_change_is_held_ends_the_drag() {
     assert_eq!(tempos(&h.state().engine), before, "the drag is over");
     assert!(!h.state().ui.status.contains("tempo_move"), "{}", h.state().ui.status);
 }
+
+/// A Video track's head has no keys that do nothing on it, and its mute hides the picture.
+#[test]
+fn a_video_track_shows_only_what_acts_on_a_picture() {
+    let mut engine = orion_engine::Engine::default();
+    engine.execute("track.new", &json!({"kind": "video", "name": "Film"})).unwrap();
+    let track = engine.session().tracks[0].id;
+    let s = engine.session_mut();
+    s.videos.push(orion_model::VideoSource {
+        id: orion_model::SourceId(900),
+        name: "film.mp4".into(),
+        path: "/nowhere/film.mp4".into(),
+        width: 64,
+        height: 48,
+        frame_rate: 25.0,
+        duration: 2.0,
+        codec: "h264".into(),
+        offline: None,
+    });
+    let clip = Clip::video(orion_model::ClipId(901), "film", orion_model::SourceId(900), 0, 0, 96_000);
+    s.track_mut(track).and_then(Track::playlist_mut).unwrap().clips.push(clip);
+    let mut h = harness_with(engine);
+    h.run_steps(3);
+    for gone in ["Record enable for Film", "Input monitoring for Film", "Solo for Film", "Track view for Film", "Automation mode for Film"] {
+        assert!(h.query_by_label(gone).is_none(), "{gone}");
+    }
+    assert!(crate::video_track::picture_at(h.state().engine.session(), 1_000).is_some());
+    h.get_by_label("Mute for Film").click();
+    h.run_steps(2);
+    assert!(crate::video_track::picture_at(h.state().engine.session(), 1_000).is_none());
+}

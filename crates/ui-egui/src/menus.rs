@@ -1244,7 +1244,7 @@ fn own_command(id: &str) -> Option<fn(&mut SoundApp, &Value) -> Result<Value, St
         "window.midi_studio" => |app, _| Ok(crate::peripherals::open_on(app, crate::peripherals::Tab::Midi)),
         "window.midi_beat_clock" => |app, _| Ok(crate::peripherals::open_on(app, crate::peripherals::Tab::Synchronization)),
         "window.phone_mixer" => |app, p| Ok(crate::phone::window::open(app, p.get("value").and_then(Value::as_bool))),
-        "window.control_surfaces" => |app, p| Ok(crate::surface::window::open(app, p.get("value").and_then(Value::as_bool))),
+        "window.control_surfaces" => |app, p| Ok(crate::peripherals::open_surfaces(app, p.get("value").and_then(Value::as_bool))),
         #[cfg(not(target_arch = "wasm32"))]
         "window.transcribe" => |app, _| {
             app.open_transcribe(None);
