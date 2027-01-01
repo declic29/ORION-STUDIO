@@ -147,6 +147,8 @@ fn a_right_click_on_a_strip_opens_the_menu_of_its_track() {
 #[test]
 fn the_master_meter_opens_large_under_the_pointer() {
     let mut h = mix(vec2(1500.0, 900.0), 1);
+    h.state_mut().run("track.new", json!({"kind": "master", "name": "Mix"})).unwrap();
+    h.run_steps(5);
     let small = h.get_by_label_contains("VU meter of").rect();
     let large = |h: &Harness<SoundApp>| h.query_by_label_contains("CALIBRATION").map(|n| n.rect().center());
     assert!(large(&h).is_none());
