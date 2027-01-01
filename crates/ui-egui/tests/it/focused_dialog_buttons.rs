@@ -421,10 +421,10 @@ fn a_held_enter_leaves_dialogs_that_start_on_cancel_open() {
     a_held_enter_leaves_it_open(&mut app, "clip_looping");
 }
 
-/// Only the Delete Track question ignores a held Enter on its focused OK (#1978). Every other dialog's OK, such as
-/// Group's, still answers a repeated Enter when it has the focus, as before.
+/// A held Enter that started on one of the Group dialog's controls doesn't press its OK when the focus gets there; a new
+/// Enter does.
 #[test]
-fn a_held_enter_still_presses_another_dialogs_focused_ok() {
+fn a_held_enter_waits_for_a_new_one_on_the_group_dialogs_ok() {
     let mut app = SoundApp::new(orion_engine::demo::demo_engine(), None, Services::default());
     let groups = app.engine.session().groups.len();
     app.run("edit.select", json!({"tracks": ["Kick"]})).unwrap();
@@ -441,7 +441,12 @@ fn a_held_enter_still_presses_another_dialogs_focused_ok() {
     h.run_steps(2);
     h.event(Event::Key { key: Key::Enter, physical_key: None, pressed: true, repeat: true, modifiers: Modifiers::NONE });
     h.run_steps(2);
-    assert_eq!(h.state().dialogs.open_name(), None, "the repeated Enter pressed OK");
+    assert_eq!(h.state().dialogs.open_name(), Some("group"), "the repeated Enter is not a new one");
+    h.event(Event::Key { key: Key::Enter, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE });
+    h.run_steps(1);
+    h.event(Event::Key { key: Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE });
+    h.run_steps(2);
+    assert_eq!(h.state().dialogs.open_name(), None, "a new Enter pressed OK");
     assert_eq!(h.state().engine.session().groups.len(), groups + 1);
 }
 

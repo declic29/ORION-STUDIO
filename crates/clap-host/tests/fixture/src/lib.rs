@@ -672,7 +672,10 @@ unsafe extern "C" fn gui_show(p: *const clap_plugin) -> bool {
     f.gui_edit_pending = true;
     let host = unsafe { &*f.host };
     let params = unsafe { (host.get_extension.unwrap())(f.host, CLAP_EXT_PARAMS.as_ptr()) } as *const clap_host_params;
-    unsafe { ((*params).request_flush.unwrap())(f.host) };
+    // The reporter is one that leaves its values as they were loaded until its first block.
+    if !f.reporter {
+        unsafe { ((*params).request_flush.unwrap())(f.host) };
+    }
     // Exercise the host GUI extension.
     let hg = unsafe { (host.get_extension.unwrap())(f.host, CLAP_EXT_GUI.as_ptr()) } as *const clap_host_gui;
     let hg = unsafe { hg.as_ref() }.expect("host gui extension");
