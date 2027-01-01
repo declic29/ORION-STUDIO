@@ -807,39 +807,59 @@ pub(crate) fn record_button(app: &mut SoundApp, ui: &mut Ui, size: egui::Vec2, b
 }
 
 fn transport(app: &mut SoundApp, ui: &mut Ui) {
-    let looped = app.engine.session().edit.loop_playback;
-    let mac = ui.ctx().os().is_mac();
     // 4 buttons of 38 + 3 gaps of 3 + the group's 2 x 5 padding (ponytail: hand-counted, as in `tools`).
     group(ui, 4.0 * 38.0 + 3.0 * 3.0 + 10.0, 64.0, |ui, g| {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing = vec2(3.0, 4.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 3.0;
-                if icon_button(ui, vec2(38.0, 28.0), "loop", looped, &tip("Loop Playback (Cmd+Shift+L)", "options.loop_playback", mac)).clicked() {
-                    let _ = app.run("options.loop_playback", json!({}));
-                }
-                stop_button(app, ui, vec2(38.0, 28.0));
-                play_button(app, ui, vec2(38.0, 28.0));
-                record_button(app, ui, vec2(38.0, 28.0), g.max.y);
+                play_keys(app, ui, vec2(38.0, 28.0), g.max.y);
             });
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 3.0;
-                for (icon, cmd, name) in [
-                    ("rtz", "transport.rtz", "Return to Zero (Home)"),
-                    ("rewind", "transport.rewind", "Rewind"),
-                    ("ffwd", "transport.fast_forward", "Fast Forward"),
-                    ("end", "transport.go_to_end", "Go to End (End)"),
-                ] {
-                    let resp = icon_button(ui, vec2(38.0, 22.0), icon, false, &tip(name, cmd, mac));
-                    // Rewind and Fast Forward act once when let go, even after a long hold.
-                    let acts = if matches!(cmd, "transport.rewind" | "transport.fast_forward") { acts_on_release(&resp) } else { resp.clicked() };
-                    if acts {
-                        let _ = app.run(cmd, json!({}));
-                    }
-                }
+                place_keys(app, ui, vec2(38.0, 22.0));
             });
         });
     });
+}
+
+/// The transport in one row, for the bar over the mixer's strips.
+pub(crate) fn transport_row(app: &mut SoundApp, ui: &mut Ui, size: egui::Vec2) {
+    ui.spacing_mut().item_spacing.x = 3.0;
+    let below = ui.max_rect().max.y;
+    place_keys(app, ui, size);
+    ui.add_space(6.0);
+    play_keys(app, ui, size, below);
+}
+
+/// Loop, Stop, Play and Record. `below`: see [`record_button`].
+fn play_keys(app: &mut SoundApp, ui: &mut Ui, size: egui::Vec2, below: f32) {
+    let looped = app.engine.session().edit.loop_playback;
+    let name = tip("Loop Playback (Cmd+Shift+L)", "options.loop_playback", ui.ctx().os().is_mac());
+    if icon_button(ui, size, "loop", looped, &name).clicked() {
+        let _ = app.run("options.loop_playback", json!({}));
+    }
+    stop_button(app, ui, size);
+    play_button(app, ui, size);
+    record_button(app, ui, size, below);
+}
+
+/// To the start, back, forward and to the end.
+fn place_keys(app: &mut SoundApp, ui: &mut Ui, size: egui::Vec2) {
+    let mac = ui.ctx().os().is_mac();
+    for (icon, cmd, name) in [
+        ("rtz", "transport.rtz", "Return to Zero (Home)"),
+        ("rewind", "transport.rewind", "Rewind"),
+        ("ffwd", "transport.fast_forward", "Fast Forward"),
+        ("end", "transport.go_to_end", "Go to End (End)"),
+    ] {
+        let resp = icon_button(ui, size, icon, false, &tip(name, cmd, mac));
+        // Rewind and Fast Forward act once when let go, even after a long hold.
+        let acts = if matches!(cmd, "transport.rewind" | "transport.fast_forward") { acts_on_release(&resp) } else { resp.clicked() };
+        if acts {
+            let _ = app.run(cmd, json!({}));
+        }
+    }
 }
 
 /// How far beside a small key a press still counts: craft-ui's bar takes it there, where egui alone would give a near miss

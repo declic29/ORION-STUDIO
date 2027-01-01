@@ -170,6 +170,8 @@ pub(super) fn bar(app: &mut SoundApp, ui: &mut Ui) {
             let _ = app.run("window.edit", json!({}));
         }
         super::rows::button(app, &mut start, SWITCH);
+        start.add_space(10.0);
+        crate::toolbar::transport_row(app, &mut start, vec2(34.0, SWITCH.y));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Where every window is drawn inside the main one there is no other monitor to fill.
             if !ui.ctx().embed_viewports() {

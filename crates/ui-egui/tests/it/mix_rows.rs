@@ -165,3 +165,16 @@ fn the_master_meter_opens_large_under_the_pointer() {
     h.run_steps(30);
     assert!(large(&h).is_none(), "the pointer has left it");
 }
+
+/// The mixer has the transport in its bar: its keys do what those of the Edit window's toolbar do.
+#[test]
+fn the_bar_over_the_strips_has_the_transport() {
+    let mut h = mix(vec2(1500.0, 900.0), 1);
+    for key in ["Return to Zero", "Rewind", "Fast Forward", "Go to End", "Stop", "Play", "Record"] {
+        assert!(h.query_all_by_label_contains(key).any(|n| n.rect().max.y < 70.0), "{key}");
+    }
+    let looped = h.state().engine.session().edit.loop_playback;
+    h.get_by_label_contains("Loop Playback").click();
+    h.run_steps(3);
+    assert_ne!(h.state().engine.session().edit.loop_playback, looped);
+}
