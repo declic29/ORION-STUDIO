@@ -96,7 +96,7 @@ Tout est prêt à l'emploi, sans plug-in à acheter.
 | **Espace** | Réverbe, Convolution Reverb (pièces fournies ou réponses au format WAV), délai stéréo, Space Verb (neuf espaces, vue animée de la réverbération) |
 | **Modulation** | Chorus, flanger, phaser |
 | **Hauteur** | Auto Pitch (correction de justesse), transpositeur |
-| **Analyse** | Mesure de loudness, analyseur de spectre, stéréoscope |
+| **Analyse** | Mesure de loudness, analyseur de spectre, stéréoscope, VU-mètre à aiguille sur la tranche master |
 | **Tranche de console** | Préampli et coloration de console sur chaque piste |
 | **Guitare et basse** | Orion Guitar : pédales, amplis, baffles et accordeur |
 | **Instrument** | Daft Mug, sampler à seize pads |

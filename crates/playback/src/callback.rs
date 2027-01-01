@@ -422,6 +422,7 @@ fn new_engine(sr: f32) -> MixEngine {
     m.use_helpers();
     m.metronome = true;
     m.measure_loudness(true);
+    m.measure_vu(true);
     m
 }
 
@@ -1340,6 +1341,7 @@ impl AudioState {
         self.unsent.accumulate(&self.mix.main_meter, &self.mix.meters);
         // Monitoring an input with the transport stopped comes through here too.
         self.unsent.loudness = if self.playing { self.mix.main_loudness } else { self.mix.main_loudness.while_stopped() };
+        self.unsent.vu = self.mix.vu();
         self.forget_meters();
         // While they wait, the new tracks have no entries there yet.
         if self.meters_due.is_empty()
@@ -1348,6 +1350,7 @@ impl AudioState {
             m.accumulate(&self.unsent.main, &self.unsent.tracks);
             m.loudness = self.unsent.loudness;
             m.loudness_resets_done = self.unsent.loudness_resets_done;
+            m.vu = self.unsent.vu;
             self.unsent.reset_levels();
         }
     }
@@ -1592,8 +1595,11 @@ impl AudioState {
             // main format, a session at another rate): what it holds now is what is shown, less the readings
             // of the moment.
             self.unsent.loudness = self.mix.main_loudness.while_stopped();
+            self.mix.rest_vu((callback_frames as f64 * step).round() as usize);
+            self.unsent.vu = self.mix.vu();
             if let Ok(mut m) = self.shared.meters.try_lock() {
                 m.silence();
+                m.vu = self.unsent.vu;
                 m.loudness = self.unsent.loudness;
                 m.loudness_resets_done = self.unsent.loudness_resets_done;
             }
@@ -2167,6 +2173,7 @@ impl Side {
 
 /// `false` when no block was rendered since the last take (`out` keeps its readings).
 pub(crate) fn take_meter_snapshot(source: &mut MeterSnapshot, out: &mut MeterSnapshot) -> bool {
+    out.vu = source.vu;
     if !source.fresh {
         // No block since the last take: keep the readings, but not those of deleted tracks.
         out.tracks.retain(|id, _| source.tracks.contains_key(id));
@@ -2184,6 +2191,7 @@ pub(crate) fn copy_meter_snapshot(source: &MeterSnapshot, out: &mut MeterSnapsho
     }
     out.main.copy_from(&source.main);
     out.loudness = source.shown_loudness();
+    out.vu = source.vu;
 }
 
 impl Side {

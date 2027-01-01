@@ -16,6 +16,7 @@ pub(crate) mod fader_select;
 mod find;
 mod insert_drag;
 mod instrument_drag;
+mod master_vu;
 mod modifiers;
 mod output;
 pub(crate) mod place;
@@ -879,9 +880,14 @@ fn strip(app: &mut SoundApp, ui: &mut Ui, id: TrackId, place: StripPlace, scroll
     y = eq_section(ui, &cx, app.engine.session().sample_rate.hz() as f32, y);
     y = io_section(app, ui, &cx, y);
     y = group_selector(app, ui, &cx, y);
+    let free = y;
     y = object_section(app, ui, &cx, y);
     y = delays::section(app, ui, &cx, y);
     y = pan_section(app, ui, &cx, y);
+    if track.kind == TrackKind::Master {
+        // In the room of what a master doesn't have, over its metronome key.
+        master_vu::show(app, ui, &cx, Rect::from_min_max(pos2(x0, free + 1.0), pos2(x0 + inner_w, y - 26.0)));
+    }
     y = toggle_rows(app, ui, &cx, y);
     let needed = y - r.min.y + MIN_FADER_H + cx.foot_h();
     fader_and_meter(app, ui, &cx, y);

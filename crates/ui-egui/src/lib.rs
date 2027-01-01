@@ -187,6 +187,8 @@ pub struct UiState {
     pub midi_window: bool,
     pub show_universe: bool,
     pub narrow_mix: bool,
+    /// How much of the Tracks and Groups panel the groups get, 0 to 1.
+    pub groups_share: f32,
     /// Mix window sections: inserts, sends, io, comments, eq_curve, color, mic_preamps.
     pub mix_views: Vec<String>,
     /// The rows of the Mix window sections that were given a number of them (`view.mix_rows`).
@@ -438,6 +440,7 @@ impl Default for UiState {
             midi_window: false,
             show_universe: false,
             narrow_mix: false,
+            groups_share: panels::GROUPS_SHARE,
             mix_rows: Default::default(),
             mix_rows_used: [0; 2],
             mix_views: vec!["inserts".into(), "sends".into(), "io".into(), "mic_preamps".into(), "color".into()],

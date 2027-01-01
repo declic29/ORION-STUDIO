@@ -363,3 +363,37 @@ fn a_group_letter_reaches_the_list_in_a_collapsed_columns_flyout() {
     press(&mut h, Key::A);
     assert!(!drums(&h), "the letter turned the group off");
 }
+
+/// The edge between the lists of tracks and groups goes with the pointer, keeps room for both and is put back by a double-click.
+#[test]
+fn the_groups_are_dragged_higher_and_lower() {
+    let mut h = harness();
+    h.run_steps(5);
+    let title = |h: &Harness<'_, SoundApp>| h.get_by_role_and_label(Role::Button, GROUPS).rect().center().y;
+    let press = |h: &mut Harness<'_, SoundApp>, at: egui::Pos2, pressed: bool| {
+        h.event(egui::Event::PointerMoved(at));
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+        h.run_steps(2);
+    };
+    let (first, x) = (title(&h), 30.0);
+    for (to, near) in [(first - 200.0, first - 200.0), (first + 120.0, first + 120.0), (first - 900.0, 0.0)] {
+        let from = title(&h);
+        press(&mut h, egui::pos2(x, from), true);
+        for k in 1..=6 {
+            h.event(egui::Event::PointerMoved(egui::pos2(x, from + (to - from) * k as f32 / 6.0)));
+            h.run_steps(2);
+        }
+        press(&mut h, egui::pos2(x, to), false);
+        if near > 0.0 {
+            assert!((title(&h) - near).abs() < 3.0, "{} {near}", title(&h));
+        } else {
+            assert!(title(&h) > 100.0, "the tracks keep a few rows: {}", title(&h));
+        }
+    }
+    let at = egui::pos2(x, title(&h));
+    for _ in 0..2 {
+        press(&mut h, at, true);
+        press(&mut h, at, false);
+    }
+    assert!((title(&h) - first).abs() < 1.0, "{} {first}", title(&h));
+}

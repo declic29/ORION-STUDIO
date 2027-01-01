@@ -70,7 +70,7 @@ pub fn show(app: &mut SoundApp, ui: &mut Ui) {
     }
 }
 
-/// To the Mix window. The bar over its strips has the way back at the same place.
+/// To the Mix window. The bar over its strips has the same key, lit, which goes back.
 fn mix_key(app: &mut SoundApp, ui: &mut Ui) {
     group(ui, 46.0, 52.0, |ui, r| {
         let name = tip("Mix window (Cmd+=)", "window.toggle_mix_edit", ui.ctx().os().is_mac());

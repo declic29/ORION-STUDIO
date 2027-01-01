@@ -28,6 +28,7 @@ pub mod spectrum;
 pub mod tempo;
 mod util;
 pub mod view;
+pub use orion_guests::ross_vu;
 pub mod warp;
 
 pub use offline::FadeShape;

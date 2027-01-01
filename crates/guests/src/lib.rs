@@ -1,5 +1,8 @@
 //! Effects of other authors, played by their own code inside the app: Tube Channel and This Is The Voice (MIT) and the chain
-//! of Open Mastering Studio and Skunk (AGPL-3.0). See this crate's README. The web build has none of them.
+//! of Open Mastering Studio and Skunk (AGPL-3.0). See this crate's README. The web build has none of them, but the meter of ROSS VU
+//! (GPL-3.0-or-later), which is written in Rust.
+
+pub mod ross_vu;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(unsafe_code)]

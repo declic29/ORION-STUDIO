@@ -66,7 +66,7 @@ fn one_button_makes_the_faders_tall_and_back() {
 fn an_icon_goes_to_the_other_window_and_back() {
     let mut h = mix(vec2(1500.0, 900.0), 1);
     let name = |h: &Harness<SoundApp>, what: &str| h.query_all_by_label_contains(what).next().map(|n| n.rect().center());
-    let at = name(&h, "Edit window (").expect("an icon in the mixer");
+    let at = name(&h, "Mix window (").expect("an icon in the mixer");
     press(&mut h, at, true);
     press(&mut h, at, false);
     h.run_steps(5);
@@ -141,4 +141,25 @@ fn a_right_click_on_a_strip_opens_the_menu_of_its_track() {
     }
     h.run_steps(3);
     assert!(h.query_by_label("Duplicate...").is_some() && h.query_by_label("Track Color...").is_some());
+}
+
+/// The needle meter of the master grows while the pointer is on it, and its controls change how it reads.
+#[test]
+fn the_master_meter_opens_large_under_the_pointer() {
+    let mut h = mix(vec2(1500.0, 900.0), 1);
+    let small = h.get_by_label_contains("VU meter of").rect();
+    let large = |h: &Harness<SoundApp>| h.query_by_label_contains("CALIBRATION").map(|n| n.rect().center());
+    assert!(large(&h).is_none());
+    h.event(egui::Event::PointerMoved(small.center()));
+    h.run_steps(30);
+    let key = large(&h).expect("it is open");
+    for (k, calibration) in [(0, 2.0), (1, 3.0)] {
+        press(&mut h, key, true);
+        press(&mut h, key, false);
+        h.run_steps(3);
+        assert_eq!(h.state().engine.session().edit.values.get("master_vu.calibration"), Some(&calibration), "press {k}");
+    }
+    h.event(egui::Event::PointerMoved(egui::pos2(5.0, 880.0)));
+    h.run_steps(30);
+    assert!(large(&h).is_none(), "the pointer has left it");
 }

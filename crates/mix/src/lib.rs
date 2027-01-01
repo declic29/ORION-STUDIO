@@ -82,6 +82,7 @@ mod instances;
 mod key;
 mod lfe;
 mod live_midi;
+pub mod master_vu;
 mod meter;
 mod midi;
 pub mod mono;
@@ -238,6 +239,8 @@ pub struct MixEngine {
     /// Loudness of the main mix, after the master fader and before the metronome. `None` unless a
     /// host asked for it ([`MixEngine::measure_loudness`]).
     loudness: Option<orion_dsp::meter::LoudnessMeter>,
+    /// The needle meter of the master strip. `None` unless a host asked for it ([`MixEngine::measure_vu`]).
+    vu: Option<master_vu::RossVu>,
     /// What [`MixEngine::measure_loudness`] has measured since the last
     /// [`MixEngine::reset_loudness`]. It builds up across stops and locates.
     pub main_loudness: Loudness,
@@ -416,6 +419,7 @@ impl MixEngine {
             main_meter: StripMeter::with_channels(0),
             lfe_lowpass_hz: 0.0,
             loudness: None,
+            vu: None,
             main_loudness: Loudness::default(),
             pan_law: PanLaw::Minus3,
             last_end: 0,
@@ -667,6 +671,22 @@ impl MixEngine {
         self.loudness = on.then(|| orion_dsp::meter::LoudnessMeter::new(self.sample_rate, MAX_CHANNELS));
         self.weigh_loudness();
         self.main_loudness = Loudness::default();
+    }
+
+    /// Move the needles of the master strip's VU meter along with the main mix. Allocates nothing.
+    pub fn measure_vu(&mut self, on: bool) {
+        self.vu = on.then(|| master_vu::RossVu::new(self.sample_rate));
+    }
+
+    pub fn vu(&self) -> master_vu::Reading {
+        self.vu.as_ref().map(master_vu::RossVu::reading).unwrap_or_default()
+    }
+
+    /// The VU meter's needles fall back while nothing is rendered, over as long as `frames` last. Never allocates.
+    pub fn rest_vu(&mut self, frames: usize) {
+        if let Some(vu) = &mut self.vu {
+            vu.process(frames, |_| [0.0; 2]);
+        }
     }
 
     /// Start the loudness measurement again from nothing. Never allocates.
@@ -1580,6 +1600,10 @@ impl MixEngine {
         {
             m.process(&self.main, frames);
             self.main_loudness = Loudness::read(m);
+        }
+        if let Some(vu) = &mut self.vu {
+            vu.set(master_vu::settings(&s.edit));
+            master_vu::measure(vu, self.main_fmt.speakers(), &self.main, frames);
         }
         // Metronome: summed after the master fader, so it reaches the speakers without passing
         // through any track, send or insert. Only the playback engine sets `metronome`.

@@ -164,8 +164,9 @@ pub(super) fn bar(app: &mut SoundApp, ui: &mut Ui) {
         let all = ui.interact(ui.max_rect(), ui.scope_id().with("mix_bar"), Sense::CLICK);
         // Its own room in the row, which the buttons at the other end keep as well.
         let mut start = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        let name = crate::keymap::tip("Edit window (Cmd+=)", "window.toggle_mix_edit", ui.ctx().os().is_mac());
-        if icon_button(&mut start, SWITCH, "edit_window", false, &name).clicked() {
+        // The key of the main toolbar, lit while the mixer is on show: pressed again, it goes back.
+        let name = crate::keymap::tip("Mix window (Cmd+=)", "window.toggle_mix_edit", ui.ctx().os().is_mac());
+        if icon_button(&mut start, SWITCH, "mixer", true, &name).clicked() {
             let _ = app.run("window.edit", json!({}));
         }
         super::rows::button(app, &mut start, SWITCH);

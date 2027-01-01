@@ -230,6 +230,15 @@ pub fn specs() -> Vec<CommandSpec> {
             headphones::delete
         ),
         cmd!(
+            noundo "mix.master_vu",
+            "Master VU Meter",
+            [],
+            None,
+            "{calibration?: 0..6 (0 VU at -20, -18, -16, -14, -12, -10, -8 dBFS), response?: 0..1 (600 to 100 ms), mode?: 0..4 (L+R, left, right, side, one needle for each side), peak?: 0..5 (the lamp lights at -12, -9, -6, -3, -1, -0.1 dBTP), input_db?: -24..24}: how the VU meter on the master strip reads → all of them",
+            always,
+            master_vu::set
+        ),
+        cmd!(
             noundo "mix.headphones_set",
             "Set Headphone Mix",
             [],
@@ -3208,6 +3217,7 @@ fn copy_to_send(e: &mut Engine, p: &Value) -> Result<Value> {
 mod headphone_mix;
 pub mod headphones;
 mod linked_moves;
+mod master_vu;
 use linked_moves::Control;
 pub(crate) use linked_moves::LinkedMoves;
 mod send_transfer;

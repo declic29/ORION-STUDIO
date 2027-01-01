@@ -94,6 +94,8 @@ pub struct MeterSnapshot {
     /// without the metronome, since the last [`Player::reset_loudness`]. Unlike the peaks it is
     /// not started again by a take, and it stays when playback stops.
     pub loudness: Loudness,
+    /// The needles of the master strip's VU meter, which fall back by themselves when playback stops.
+    pub vu: orion_mix::master_vu::Reading,
     /// Loudness resets asked for ([`Player::reset_loudness`]) and those the audio callback has
     /// answered here. While they differ, `loudness` is still the reading from before the reset
     /// and is not shown ([`MeterSnapshot::shown_loudness`]).

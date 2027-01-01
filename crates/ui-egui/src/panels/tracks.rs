@@ -104,7 +104,7 @@ pub fn tracks_and_groups(app: &mut SoundApp, ui: &mut Ui, window: crate::MainWin
     };
     let hidden = egui::scroll_area::ScrollBarVisibility::AlwaysHidden;
     let lists = with_pending_offset(egui::ScrollArea::vertical().id_salt("tracks_scroll"), ui, "tracks_scroll")
-        .max_height(total * 0.62)
+        .max_height(total * (1.0 - groups_share(app, total)))
         .auto_shrink([false, false])
         .scroll_bar_visibility(hidden);
     let out = lists.show(ui, |ui| {
@@ -185,7 +185,7 @@ pub fn tracks_and_groups(app: &mut SoundApp, ui: &mut Ui, window: crate::MainWin
     if let Some(offset) = track_reorder::update(app, ui.ctx(), view, viewport, out.inner.into_iter(), scroll) {
         ui.ctx().memory_mut(|m| m.data.insert_temp(out.id.with("gutter_target"), offset));
     }
-    ui.add_space(4.0);
+    ui.add_space(GAP);
     let header = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 22.0));
     let display = {
         let e = &app.engine.session().edit;
@@ -209,6 +209,8 @@ pub fn tracks_and_groups(app: &mut SoundApp, ui: &mut Ui, window: crate::MainWin
         },
         focus.min.x,
     );
+    // Over the gap and the title, short of the buttons.
+    groups_grip(app, ui, Rect::from_min_max(header.min - vec2(0.0, GAP), pos2(focus.min.x - 2.0, header.max.y)), header, total);
     super::list_focus::button(app, ui, focus, super::list_focus::List::Groups);
     let plus = Rect::from_center_size(pos2(header.max.x - 13.0, header.center().y), vec2(18.0, 18.0));
     // Drawn before the New Group button, which it sits left of, so Tab follows the same order.
@@ -317,6 +319,42 @@ pub fn tracks_and_groups(app: &mut SoundApp, ui: &mut Ui, window: crate::MainWin
         }
     });
     gutter_scroll(ui, gutter, &out);
+}
+
+/// How much of the panel the groups get at first.
+pub(crate) const GROUPS_SHARE: f32 = 0.38;
+/// Between the two lists.
+const GAP: f32 = 4.0;
+
+/// As much as the user gave the groups, as far as both lists keep a few rows in a panel `total` high.
+fn groups_share(app: &SoundApp, total: f32) -> f32 {
+    let (least, most) = (46.0 / total.max(1.0), 1.0 - 62.0 / total.max(1.0));
+    if least < most && app.ui.groups_share.is_finite() { app.ui.groups_share.clamp(least, most) } else { GROUPS_SHARE }
+}
+
+/// The edge between the lists of tracks and of groups, dragged to give one of them more height; a double-click puts it back.
+fn groups_grip(app: &mut SoundApp, ui: &Ui, grip: Rect, header: Rect, total: f32) {
+    let resp = ui.interact(grip, ui.scope_id().with("groups_grip"), Sense::CLICK | Sense::DRAG).on_hover_cursor(egui::CursorIcon::ResizeVertical);
+    if resp.hovered() || resp.dragged() {
+        ui.painter().hline(header.x_range(), header.min.y - GAP * 0.5, Stroke::new(2.0, Tokens::current().accent));
+    }
+    let held = resp.id.with("held");
+    let pointer = ui.input(|i| i.pointer.interact_pos());
+    if resp.double_clicked() {
+        app.ui.groups_share = GROUPS_SHARE;
+    } else if let Some(at) = pointer.filter(|_| resp.dragged()) {
+        // The title stays under the pointer where it was taken, also after a way past the end.
+        let start = ui.input(|i| i.pointer.press_origin()).unwrap_or(at);
+        let taken = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(held, || start.y - header.min.y));
+        app.ui.groups_share = groups_share(app, total) - (at.y - taken - header.min.y) / total.max(1.0);
+        app.ui.groups_share = groups_share(app, total);
+        ui.ctx().request_repaint();
+    } else {
+        ui.data_mut(|d| d.remove::<f32>(held));
+    }
+    if !resp.dragged() {
+        resp.on_hover_text(crate::localization::text("Drag to change the height of the groups; double-click puts it back"));
+    }
 }
 
 /// Whether the Groups list shows `g` under the Display choice `display` (all, edit or mix).
