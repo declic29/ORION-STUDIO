@@ -568,15 +568,17 @@ fn body(app: &mut SoundApp, ui: &mut Ui) {
         m.announced = asked;
     }
     ui.horizontal(|ui| {
+        let beside = measured(ui, "chips", 420.0);
         let field = egui::TextEdit::singleline(&mut app.plugin_manager.search)
             .id(search_id())
             .hint_text(crate::localization::text("Search name, maker or category"))
-            .desired_width((ui.available_width() - 420.0).max(140.0));
+            .desired_width((ui.available_width() - beside - 16.0).max(140.0));
         let search = crate::widgets::named_text_field(ui.add(field), crate::localization::text("Search installed plugins"));
         if std::mem::take(&mut app.plugin_manager.focus_search) {
             search.request_focus();
         }
         ui.spacing_mut().item_spacing.x = 5.0;
+        let start = ui.cursor().min.x;
         let chips = [
             (Show::All, crate::localization::text("All").to_string()),
             (Show::New, crate::localized_format!("New {count}", count = new_n)),
@@ -589,7 +591,8 @@ fn body(app: &mut SoundApp, ui: &mut Ui) {
             }
         }
         let count = crate::localized_format!("{shown} of {total} plugins", shown = shown.len(), total = rows.len());
-        ui.label(egui::RichText::new(count).color(t.text_dim).font(regular(11.5)));
+        let end = ui.label(egui::RichText::new(count).color(t.text_dim).font(regular(11.5))).rect.max.x;
+        measure(ui, "chips", end - start);
     });
 
     // The live region: results and warnings are read out when they change.
@@ -631,7 +634,7 @@ fn toolbar(app: &mut SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
                 }
             }
         });
-        let scan_width = 230.0;
+        let scan_width = measured(ui, "scan", 300.0) + ui.spacing().item_spacing.x;
         ui.allocate_ui(vec2((ui.available_width() - scan_width).max(220.0), 70.0), |ui| {
             group(ui, t, "Extra folders", |ui| {
                 ui.set_width(ui.available_width());
@@ -677,6 +680,7 @@ fn toolbar(app: &mut SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
                 });
             });
         });
+        let start = ui.cursor().min.x;
         group(ui, t, "Scan", |ui| {
             if !SCAN_AVAILABLE {
                 ui.label(egui::RichText::new(crate::localization::text(SCAN_UNAVAILABLE)).color(t.text_dim).font(regular(11.0)));
@@ -691,7 +695,41 @@ fn toolbar(app: &mut SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
                 asks.push(Ask::Scan(json!({"mode": "all"})));
             }
         });
+        measure(ui, "scan", ui.min_rect().max.x - start);
     });
+}
+
+fn measure_id(part: &'static str) -> egui::Id {
+    egui::Id::unique(("orion-plugin-manager-measure", part))
+}
+
+/// How wide `part` came out when it was last drawn, in the words of the language in use; `first` before that.
+fn measured(ui: &Ui, part: &'static str, first: f32) -> f32 {
+    ui.data(|d| d.get_temp(measure_id(part))).unwrap_or(first)
+}
+
+/// Keeps how wide `part` came out, for what shares its row, and has the row laid out again when it changed.
+fn measure(ui: &Ui, part: &'static str, width: f32) {
+    if (measured(ui, part, 0.0) - width).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(measure_id(part), width));
+        ui.ctx().request_repaint();
+    }
+}
+
+/// The widths the columns can't go under: their headers', with the arrow of the one sorted by, and the widest button's.
+fn least_widths(ui: &Ui) -> [f32; 8] {
+    let wide = |words: String, font: egui::FontId| ui.fonts_mut(|f| f.layout_no_wrap(words, font, egui::Color32::WHITE).size().x);
+    let head = |label: &str, arrow: &str| wide(format!("{}{arrow}", crate::localization::text(label).to_uppercase()), bold(10.5)) + 4.0;
+    let mut out = [0.0_f32; 8];
+    for (w, c) in out.iter_mut().zip(Column::ALL) {
+        *w = head(c.label(), " ▲");
+    }
+    let [.., hide, action] = &mut out;
+    *hide = head("Hide", "").max(24.0);
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let button = ["Retry", "Scan", "Rescan"].map(|l| wide(crate::localization::text(l).to_owned(), font.clone()));
+    *action = button.into_iter().fold(0.0, f32::max) + 2.0 * ui.spacing().button_padding.x + 6.0;
+    out
 }
 
 struct TableView<'a> {
@@ -716,20 +754,22 @@ const MIN_WIDTH: f32 = 880.0;
 /// built.
 fn table(ui: &mut Ui, t: &Tokens, view: &TableView<'_>, height: f32, asks: &mut Vec<Ask>) {
     let TableView { shown, new_here, sort, descending } = *view;
+    let least = least_widths(ui);
+    let sized = |i: usize, first: f32| egui_extras::Column::initial(first.max(least[i])).at_least(least[i]).resizable(true).clip(true);
     let builder = egui_extras::TableBuilder::new(ui)
-        .id_salt("orion-plugin-manager-table")
+        .id_salt("orion-plugin-manager-columns")
         .striped(true)
         .auto_shrink([false, false])
         .max_scroll_height(height.max(80.0))
         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-        .column(egui_extras::Column::exact(70.0))
-        .column(egui_extras::Column::initial(130.0).resizable(true).clip(true))
+        .column(sized(0, 70.0))
+        .column(sized(1, 130.0))
         .column(egui_extras::Column::remainder().at_least(150.0).clip(true))
-        .column(egui_extras::Column::exact(90.0))
-        .column(egui_extras::Column::exact(70.0))
-        .column(egui_extras::Column::initial(170.0).resizable(true).clip(true))
-        .column(egui_extras::Column::exact(40.0))
-        .column(egui_extras::Column::exact(70.0));
+        .column(sized(3, 100.0))
+        .column(sized(4, 70.0))
+        .column(sized(5, 130.0))
+        .column(sized(6, 60.0))
+        .column(egui_extras::Column::exact(least[7]));
     builder
         .header(26.0, |mut header| {
             for c in Column::ALL {

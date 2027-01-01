@@ -72,10 +72,9 @@ pub fn default_of(id: &str) -> Option<&'static str> {
 
 /// The defaults that stand for several keys, which [`parse`] cannot read, and those keys. "Period + n + Period" is not
 /// here: it is typed, one key after the other.
-const FAMILIES: [(&str, &[&str]); 8] = [
+const FAMILIES: [(&str, &[&str]); 7] = [
     ("F1-F4, Alt+1-4, `", &["F1", "F2", "F3", "F4", "Alt+1", "Alt+2", "Alt+3", "Alt+4", "`"]),
     ("F5-F9, F6+F7, F7+F8, Cmd+6-7", &["F5", "F6", "F7", "F8", "F9", "Cmd+6", "Cmd+7"]),
-    ("Cmd+Alt+0-5", &["Cmd+Alt+0", "Cmd+Alt+1", "Cmd+Alt+2", "Cmd+Alt+3", "Cmd+Alt+4", "Cmd+Alt+5"]),
     ("Cmd+Ctrl+1-5", &["Cmd+Ctrl+1", "Cmd+Ctrl+2", "Cmd+Ctrl+3", "Cmd+Ctrl+4", "Cmd+Ctrl+5"]),
     ("Cmd+Alt+[ / ]", &["Cmd+Alt+[", "Cmd+Alt+]"]),
     ("Shift+=/-", &["Shift+=", "Shift+Plus", "Shift+Minus"]),
@@ -89,7 +88,7 @@ fn keys_in(default: &'static str) -> Vec<&'static str> {
 }
 
 /// Whether one shortcut can run `id`. It cannot run a command that needs a choice: one whose default keys are a
-/// family ("F5-F9" picks the tool by the key), or whose menu items each run it with their own choice (a rating, a
+/// family ("F5-F9" picks the tool by the key), or whose menu items each run it with their own choice (a
 /// ruler). Such a command keeps the keys it has. Nor can it run one that [`needs_value`], one whose feature is not
 /// built ([`crate::menus::NOT_IMPLEMENTED`]), or the twin of a window command, which its menu item opens
 /// ([`crate::menus::window_command_of`]): the window command takes the keys.
@@ -753,7 +752,7 @@ mod tests {
     #[test]
     fn a_command_that_needs_a_choice_keeps_its_keys() {
         let mut r = Rebinds::default();
-        for id in ["edit.tool", "clip.rating", "view.zoom_preset", "view.ruler", "options.scrolling"] {
+        for id in ["edit.tool", "view.zoom_preset", "view.ruler", "options.scrolling"] {
             assert!(!takes_keys(id), "{id} runs with a choice one shortcut cannot make");
             assert!(r.set(id, Some("K")).is_err(), "{id} takes no key");
             assert!(r.set(id, None).is_err(), "and its own keys cannot be cleared: {id}");
@@ -834,10 +833,10 @@ mod tests {
         let mut r = Rebinds::default();
         let twins = [
             ("setup.keyboard_shortcuts", "window.shortcuts"),
-            ("setup.hardware", "window.playback_engine"),
+            ("setup.hardware", "window.hardware"),
             ("setup.playback_engine", "window.playback_engine"),
             ("setup.io", "window.io_setup"),
-            ("setup.midi_input_devices", "window.playback_engine"),
+            ("setup.midi_input_devices", "window.midi_input_devices"),
             ("event.time_ops_window", "window.time_ops"),
             ("event.tempo_ops_window", "window.tempo_ops"),
             ("event.midi_ops_window", "window.midi_ops"),

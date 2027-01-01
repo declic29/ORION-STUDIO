@@ -146,6 +146,15 @@ pub fn build_version() -> &'static str {
     BUILD_VERSION.get().map_or(env!("CARGO_PKG_VERSION"), String::as_str)
 }
 
+/// The pages of the audio settings window, each with a menu item of its own.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AudioPage {
+    Hardware,
+    #[default]
+    Engine,
+    Midi,
+}
+
 /// UI state (serde, so agents can read and set it).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -293,6 +302,9 @@ pub struct UiState {
     pub show_workspace: bool,
     pub show_configurations: bool,
     pub show_playback_engine: bool,
+    /// What the audio settings window shows.
+    #[serde(skip)]
+    pub audio_page: AudioPage,
     /// Setup › Preferences. The selected page is kept per machine; the search and staged values
     /// live in [`preferences::PreferencesState`] and are discarded when the window closes.
     pub show_preferences: bool,
@@ -496,6 +508,7 @@ impl Default for UiState {
             show_workspace: false,
             show_configurations: false,
             show_playback_engine: false,
+            audio_page: AudioPage::default(),
             show_preferences: false,
             preferences_page: preferences::PreferencesPage::default(),
             preferences_window_pos: None,

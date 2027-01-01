@@ -71,7 +71,7 @@ pub(crate) fn process(app: &mut SoundApp, p: &PackPlugin) {
     let s = app.engine.session();
     let clips = s.edit.selected_clips.iter().any(|c| s.find_clip(*c).is_some_and(|(_, c)| c.is_audio()));
     let done = match p.kind {
-        Kind::Instrument => play(app, p, &id),
+        Kind::Instrument => play(app, p.name, &id).map(|_| ()),
         Kind::Effect if clips => app.try_on_clips(&id).map(|_| ()),
         Kind::Effect | Kind::Analyzer => insert(app, &id),
     };
@@ -91,17 +91,18 @@ fn insert(app: &mut SoundApp, id: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn play(app: &mut SoundApp, p: &PackPlugin, id: &str) -> Result<(), String> {
+/// Puts the instrument `id` on the selected instrument track, or on a new one of its `name`, and opens it. The track's name.
+pub(crate) fn play(app: &mut SoundApp, name: &str, id: &str) -> Result<String, String> {
     let s = app.engine.session();
     let on = |t: &&orion_model::Track| t.kind == TrackKind::Instrument && s.edit.selected_tracks.contains(&t.id);
     let track = match s.tracks.iter().find(on).map(|t| t.id.0) {
         Some(t) => t,
         None => {
-            let made = app.run("track.new", json!({"kind": "instrument", "name": p.name}))?;
+            let made = app.run("track.new", json!({"kind": "instrument", "name": name}))?;
             made["tracks"][0].as_u64().ok_or("no track was made")?
         }
     };
     app.run("mix.instrument", json!({"track": track, "plugin": id}))?;
     app.defer_open((orion_model::TrackId(track), orion_mix::INSTRUMENT_SLOT), true, false);
-    Ok(())
+    Ok(app.engine.session().track(orion_model::TrackId(track)).map(|t| t.name.clone()).unwrap_or_default())
 }

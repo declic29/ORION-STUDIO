@@ -1518,7 +1518,6 @@ pub(super) fn translate(source: &str) -> Option<&'static str> {
         "Range" => "Rango",
         "Rate" => "Rate",
         "Rate (BPM)" => "BPM",
-        "Rating" => "Valoración",
         "Ratio" => "Ratio",
         "read" => "read",
         "Real name" => "Nombre real",

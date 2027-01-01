@@ -16,6 +16,7 @@ use std::sync::Arc;
 mod audiosuite;
 pub mod delete_playlists;
 mod files;
+mod group_form;
 pub mod memory_location;
 mod strip_silence;
 
@@ -1391,8 +1392,13 @@ fn filter_floating_dialog_keys(app: &SoundApp, ctx: &egui::Context, floating: bo
 }
 
 /// The look of the dialogs. New Tracks has its own.
+/// Whether the dialog has a band with a picture in place of a title bar, and paints to its edges.
+fn banded(d: &Dialog) -> bool {
+    matches!(d, Dialog::NewTracks(_) | Dialog::Group { .. })
+}
+
 fn dress(ui: &mut egui::Ui, d: &Dialog) {
-    if !matches!(d, Dialog::NewTracks(_)) {
+    if !banded(d) {
         crate::form::dress(ui);
     }
     ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
@@ -1739,45 +1745,8 @@ pub fn show(app: &mut SoundApp, ui: &mut egui::Ui) {
                     }
                 }
                 Dialog::Group { id, name, edit, mix, members, attributes, attributes_were, track } => {
-                    // The form is taller than a short window: it scrolls, and OK below it stays in
-                    // view (room is left for the title bar and the OK row).
-                    let body = (ui.ctx().content_rect().height() - 140.0).max(120.0);
-                    egui::ScrollArea::vertical().id_salt("group_form").max_height(body).min_scrolled_height(body).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(crate::localization::text("Name"));
-                            let field = ui.text_edit_singleline(name);
-                            // The form starts on its name, so Space can't confirm it by accident as on a focused OK.
-                            if !focus_is_in_dialog(ui.ctx(), ui.layer_id()) {
-                                field.request_focus();
-                            }
-                            crate::widgets::named_text_field(field, crate::localization::text("Name"));
-                        });
-                        ui.horizontal(|ui| {
-                            crate::widgets::checkbox(ui, edit, crate::localization::text("Edit group"));
-                            crate::widgets::checkbox(ui, mix, crate::localization::text("Mix group"));
-                        });
-                        ui.label(crate::localization::text("Tracks"));
-                        egui::ScrollArea::vertical().id_salt("group_tracks").max_height(180.0).show(ui, |ui| {
-                            for (_, n, on) in members.iter_mut() {
-                                crate::widgets::checkbox(ui, on, n.as_str());
-                            }
-                        });
-                        if let Some(track) = track {
-                            group_track_box(app, ui, *id, members, track, attributes);
-                        }
-                        group_attribute_boxes(ui, attributes);
-                        group_attribute_presets(app, ui, attributes);
-                        // egui doesn't scroll to a control Tab moves the focus to: bring one of the
-                        // form's into view, so Space never toggles a box the user can't see.
-                        let ctx = ui.ctx().clone();
-                        let gained = ctx.memory(|m| m.focused().filter(|id| !m.had_focus_last_frame(*id)));
-                        if let Some(rect) = gained.and_then(|id| ctx.read_response(id)).map(|r| r.rect).filter(|r| ui.min_rect().contains(r.center())) {
-                            ui.scroll_to_rect(rect, None);
-                        }
-                    });
-                    let any = members.iter().any(|m| m.2);
-                    // Both commands reject an empty group, so don't offer an OK that can only fail.
-                    if buttons_enabled(ui, "OK", enter && !preset_name_focused(ctx), any) {
+                    let form = group_form::Form { id: *id, name: &mut *name, edit: &mut *edit, mix: &mut *mix, members: &mut *members, attributes: &mut *attributes, track: track.as_mut() };
+                    if form.show(app, ui, crate::localization::text(&title), enter && !preset_name_focused(ctx)) {
                         let new = id.is_none() && app.dialogs.duplicate_of.is_none();
                         let mut params = group_params(new, name, *edit, *mix, members, attributes, attributes_were);
                         let cmd = group_command(app, *id, track.is_some_and(|t| t), members, &mut params);
@@ -2033,24 +2002,6 @@ fn group_plays(app: &SoundApp, members: &[(u64, String, bool)]) -> bool {
     orion_engine::cmd::can_have_group_track(app.engine.session(), &ids)
 }
 
-/// The group dialog's box for the group's own track, which replaces the links between its members: ticked and fixed once it has one, as the track is deleted like any other.
-fn group_track_box(app: &SoundApp, ui: &mut egui::Ui, id: Option<GroupId>, members: &[(u64, String, bool)], track: &mut bool, links: &mut [bool]) {
-    let name = crate::localization::text("Group track: one fader, inserts and sends for the whole group");
-    let has = id.is_some_and(|g| orion_engine::cmd::group_track(app.engine.session(), g).is_some());
-    let plays = group_plays(app, members);
-    ui.add_enabled_ui(!has && plays, |ui| {
-        let mut shown = has || *track && plays;
-        if crate::widgets::checkbox(ui, &mut shown, name).changed() {
-            *track = shown;
-            for (link, usual) in links.iter_mut().zip(attribute_flags(orion_engine::cmd::DEFAULT_GROUP_ATTRIBUTES)) {
-                if usual {
-                    *link = !shown;
-                }
-            }
-        }
-    });
-}
-
 /// One flag per `GROUP_ATTRIBUTES` entry: whether `names` holds it, among those the dialog offers. The controls of inserts
 /// and sends aren't offered.
 fn attribute_flags<S: AsRef<str>>(names: &[S]) -> Vec<bool> {
@@ -2061,27 +2012,6 @@ fn attribute_flags<S: AsRef<str>>(names: &[S]) -> Vec<bool> {
 /// As [`attribute_flags`], with the insert and send controls a group saved earlier links: OK takes those off it.
 fn saved_flags<S: AsRef<str>>(names: &[S]) -> Vec<bool> {
     orion_engine::cmd::GROUP_ATTRIBUTES.iter().map(|a| names.iter().any(|n| n.as_ref() == a.id)).collect()
-}
-
-/// The group dialog's Attributes: a checkbox per control the group can link, under its section's heading.
-fn group_attribute_boxes(ui: &mut egui::Ui, flags: &mut [bool]) {
-    ui.add_space(4.0);
-    ui.strong(crate::localization::text("Attributes"));
-    let offered: Vec<_> = orion_engine::cmd::GROUP_ATTRIBUTES.iter().enumerate().filter(|(_, a)| a.slot.is_none()).collect();
-    for section in offered.chunk_by(|(_, a), (_, b)| a.section == b.section) {
-        if let Some((_, first)) = section.first() {
-            // (alone, "Main" is the name of the main output, which stays as it is)
-            let heading = if first.section == "Main" { "Main controls" } else { first.section };
-            ui.label(crate::localization::text(heading));
-        }
-        ui.horizontal_wrapped(|ui| {
-            for (k, a) in section {
-                if let Some(on) = flags.get_mut(*k) {
-                    crate::widgets::checkbox(ui, on, crate::localization::text(a.label));
-                }
-            }
-        });
-    }
 }
 
 /// Where the group dialog keeps the id of its Preset name field.
@@ -2123,9 +2053,9 @@ fn group_attribute_presets(app: &mut SoundApp, ui: &mut egui::Ui, flags: &mut [b
         ui.ctx().memory(|m| m.data.get_temp::<(String, Vec<bool>)>(shown_key)).filter(|(_, was)| was.as_slice() == &*flags).map(|(n, _)| n);
     let mut chosen = None;
     // The folder is read when the list opens and kept while it stays open, not every frame.
-    let open = egui::ComboBox::from_label(crate::localization::text("Attribute preset"))
-        .selected_text(shown.clone().unwrap_or_else(|| crate::localization::text("None").to_owned()))
-        .show_ui(ui, |ui| {
+    let list = egui::ComboBox::from_id_salt("group_attribute_preset").width(ui.available_width() - 8.0).truncate();
+    let list =
+        list.selected_text(shown.clone().unwrap_or_else(|| crate::localization::text("Attribute preset: none").to_owned())).show_ui(ui, |ui| {
             let names: Vec<String> = ui.ctx().memory(|m| m.data.get_temp(list_key)).unwrap_or_else(|| attribute_preset_names(&dir));
             for n in &names {
                 if ui.selectable_label(shown.as_deref() == Some(n.as_str()), n).clicked() {
@@ -2133,10 +2063,9 @@ fn group_attribute_presets(app: &mut SoundApp, ui: &mut egui::Ui, flags: &mut [b
                 }
             }
             ui.ctx().memory_mut(|m| m.data.insert_temp(list_key, names));
-        })
-        .inner
-        .is_some();
-    if !open {
+        });
+    list.response.accessible_name(crate::localization::text("Attribute preset"));
+    if list.inner.is_none() {
         ui.ctx().memory_mut(|m| m.data.remove::<Vec<String>>(list_key));
     }
     if let Some(n) = chosen {
@@ -2162,7 +2091,7 @@ fn group_attribute_presets(app: &mut SoundApp, ui: &mut egui::Ui, flags: &mut [b
     let mut save = false;
     ui.horizontal(|ui| {
         let field = crate::widgets::named_text_field(
-            ui.add(egui::TextEdit::singleline(&mut name).desired_width(160.0)),
+            ui.add(egui::TextEdit::singleline(&mut name).desired_width(180.0)),
             crate::localization::text("Preset name"),
         );
         // Enter in the name field saves the preset; the dialog's OK doesn't take it (see `preset_name_focused`).
@@ -2325,6 +2254,11 @@ pub(crate) fn buttons_enabled(ui: &mut egui::Ui, ok: &str, enter: bool, ready: b
     buttons_with_focus(ui, ok, enter, ready, DialogFocus::Ok)
 }
 
+/// The frame of a window with a band in place of a title bar: its contents paint to the edges.
+pub(crate) fn banded_frame() -> egui::Frame {
+    new_tracks::frame()
+}
+
 /// The window of dialog `d`, titled `title`.
 fn window_of(ctx: &egui::Context, d: &Dialog, title: &str) -> egui::Window<'static> {
     let window = crate::window_style::window(egui::RichText::new(crate::localization::text(title)).font(bold(13.0)))
@@ -2332,8 +2266,11 @@ fn window_of(ctx: &egui::Context, d: &Dialog, title: &str) -> egui::Window<'stat
         .collapsible(false)
         .resizable(false);
     let roomy = crate::window_style::frame().inner_margin(egui::Margin::same(14));
-    let window = if matches!(d, Dialog::NewTracks(_)) { window.title_bar(false).frame(new_tracks::frame()) } else { window.frame(roomy) };
-    if d.floats() {
+    let window = if banded(d) { window.title_bar(false).frame(new_tracks::frame()) } else { window.frame(roomy) };
+    if matches!(d, Dialog::Group { .. }) {
+        // Beside the tracks that it lists: it is moved by any free part of it.
+        window.drag_area(egui::WindowDrag::Anywhere).pivot(Align2::CENTER_CENTER).default_pos(ctx.content_rect().center())
+    } else if d.floats() {
         window.pivot(Align2::CENTER_CENTER).default_pos(ctx.content_rect().center() + vec2(0.0, -80.0))
     } else {
         window.anchor(Align2::CENTER_CENTER, vec2(0.0, -80.0))
@@ -2342,7 +2279,7 @@ fn window_of(ctx: &egui::Context, d: &Dialog, title: &str) -> egui::Window<'stat
 
 /// Makes the window of dialog `d` modal (see `modal`), if `d` keeps the focus.
 fn hold_focus(ctx: &egui::Context, d: &Dialog, title: &str, window: Option<&egui::Response>) {
-    if let (Dialog::NewTracks(_), Some(window)) = (d, window) {
+    if let (true, Some(window)) = (banded(d), window) {
         // Its band says what it is in place of a title bar.
         let _ = ctx.accesskit_node_builder(window.id, |node| node.set_label(crate::localization::text(title)));
     }

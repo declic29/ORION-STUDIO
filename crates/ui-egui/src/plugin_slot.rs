@@ -3,7 +3,7 @@
 //!
 //! - the track and slot it fills (with no slot aimed at, it says so and inserts on the selected track's first free
 //!   slot), and a close button;
-//! - a search over plugin names, makers, categories and preset names, and chips for Favorites, Recent and one effect
+//! - a search over plugin names, makers, categories and preset names, and chips for Favorites, Recent and one
 //!   category;
 //! - Group by (Category, Maker or A–Z) and the view (a list, or a grid two tiles across), both kept per user through
 //!   `plugins.set_view`;
@@ -11,7 +11,7 @@
 //! - Insert, and Full browser, which opens the Plugin Browser aimed at the same slot.
 //!
 //! It shares the Plugin Browser's list (read through `plugins.list` when either opens, never every frame), its marks
-//! and its insert. Only effects are offered: an insert slot takes no instrument.
+//! and its insert. An instrument has no insert slot: it goes on the selected instrument track, or on a new one.
 //!
 //! Keyboard: the search field has focus when the panel opens. Down moves into the plugins; the arrows move between
 //! them, Enter inserts, F marks a favorite, and Escape returns to the search. Results go to a live region.
@@ -71,7 +71,7 @@ pub struct SlotPanel {
     pub search: String,
     pub favorites: bool,
     pub recent: bool,
-    /// One effect category, by catalog id.
+    /// One category, by catalog id.
     pub category: Option<String>,
     pub group: Group,
     pub view: View,
@@ -159,12 +159,12 @@ struct Section {
     items: Vec<(usize, Vec<String>)>,
 }
 
-/// The effects the chips and the search let through, grouped.
+/// The plugins the chips and the search let through, grouped.
 fn sections(s: &SlotPanel, plugins: &[Plugin], recent: &[String], presets: &std::collections::BTreeMap<String, Vec<String>>) -> Vec<Section> {
     let needle = s.search.trim().to_lowercase();
     let mut kept: Vec<(usize, Vec<String>)> = Vec::new();
     for (i, p) in plugins.iter().enumerate() {
-        if p.hidden || p.instrument() {
+        if p.hidden {
             continue;
         }
         if (s.favorites && !p.favorite) || (s.recent && !recent.contains(&p.id)) || s.category.as_ref().is_some_and(|c| c != &p.category) {
@@ -271,13 +271,14 @@ fn title_bar(app: &SoundApp, ui: &mut Ui, t: &Tokens, aim: Option<(TrackId, usiz
     });
 }
 
+/// How wide `words` come out in `font`.
+fn text_width(ui: &Ui, words: &str, font: egui::FontId) -> f32 {
+    ui.fonts_mut(|f| f.layout_no_wrap(words.to_owned(), font, Color32::WHITE).size().x)
+}
+
 /// A segmented switch: each choice a radio button, the chosen one filled.
 fn segment(ui: &mut Ui, t: &Tokens, label: &str, on: bool, icon: Option<View>) -> egui::Response {
-    let size = if icon.is_some() {
-        vec2(30.0, 24.0)
-    } else {
-        vec2(ui.fonts_mut(|f| f.layout_no_wrap(label.to_string(), regular(12.0), t.text).size().x) + 20.0, 24.0)
-    };
+    let size = if icon.is_some() { vec2(30.0, 24.0) } else { vec2(text_width(ui, label, regular(12.0)) + 20.0, 24.0) };
     let (r, resp) = ui.allocate_exact_size(size, Sense::click());
     let (fill, fg) = if on {
         (t.accent, t.on_selection)
@@ -342,13 +343,13 @@ fn contents(app: &mut SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
         let shown = s
             .category
             .as_deref()
-            .map_or_else(|| crate::localization::text("Effects").to_string(), |c| crate::localization::text(category_label(c)).to_string());
-        let mut categories: Vec<&str> = plugins.iter().filter(|p| !p.hidden && !p.instrument()).map(|p| p.category.as_str()).collect();
+            .map_or_else(|| crate::localization::text("All plugins").to_string(), |c| crate::localization::text(category_label(c)).to_string());
+        let mut categories: Vec<&str> = plugins.iter().filter(|p| !p.hidden).map(|p| p.category.as_str()).collect();
         categories.sort_unstable();
         categories.dedup();
         let category = egui::ComboBox::from_id_salt("orion-plugin-slot-category").selected_text(shown).show_ui(ui, |ui| {
             ui.visuals_mut().selection.stroke.color = t.on_selection;
-            ui.selectable_value(&mut s.category, None, crate::localization::text("All effects"));
+            ui.selectable_value(&mut s.category, None, crate::localization::text("All plugins"));
             for c in categories {
                 ui.selectable_value(&mut s.category, Some(c.to_string()), crate::localization::text(category_label(c)));
             }
@@ -358,7 +359,12 @@ fn contents(app: &mut SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
     let (group, view) = (s.group, s.view);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
-        ui.label(egui::RichText::new(crate::localization::text("Group by")).font(regular(11.5)).color(t.text_dim));
+        // The choices, the two views and their frames; the words before them go first when the panel is narrow.
+        let words = crate::localization::text("Group by");
+        let choices: f32 = Group::ALL.iter().map(|g| text_width(ui, crate::localization::text(g.label()), regular(12.0)) + 22.0).sum();
+        if choices + text_width(ui, words, regular(11.5)) + 80.0 < ui.available_width() {
+            ui.label(egui::RichText::new(words).font(regular(11.5)).color(t.text_dim));
+        }
         egui::Frame::new().fill(t.panel_bg2).corner_radius(6.0).inner_margin(2.0).show(ui, |ui| {
             ui.horizontal(|ui| {
                 for g in Group::ALL {
@@ -742,11 +748,15 @@ fn buttons(app: &SoundApp, ui: &mut Ui, t: &Tokens, asks: &mut Vec<Ask>) {
     let s = &app.plugin_slot;
     let picked = insertable(app);
     ui.horizontal_centered(|ui| {
-        let full = egui::Button::new(crate::localization::text("Full browser")).min_size(vec2(0.0, 32.0));
-        let full_w = 110.0;
+        let words = crate::localization::text("Full browser");
+        let full = egui::Button::new(words).min_size(vec2(0.0, 32.0));
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let full_w = (text_width(ui, words, font) + 2.0 * ui.spacing().button_padding.x + 8.0).max(110.0);
         let label = egui::RichText::new(crate::localization::text("Insert")).font(bold(13.0)).color(t.on_selection);
-        let insert =
-            ui.add_enabled(picked.is_some(), egui::Button::new(label).fill(t.accent).min_size(vec2(ui.available_width() - full_w - 6.0, 32.0)));
+        let insert = ui.add_enabled(
+            picked.is_some(),
+            egui::Button::new(label).fill(t.accent).min_size(vec2((ui.available_width() - full_w - ui.spacing().item_spacing.x).max(60.0), 32.0)),
+        );
         if insert.clicked()
             && let Some(i) = picked
         {
@@ -767,6 +777,14 @@ fn act(app: &mut SoundApp, ask: Ask) {
         }
         Ask::Insert(i, preset) => {
             let Some(p) = plugins.get(i) else { return };
+            if p.instrument() {
+                app.plugin_slot.note = match crate::pack::play(app, &p.name, &p.id) {
+                    Ok(track) => crate::localized_format!("{plugin} plays on {track}", plugin = p.name, track = track),
+                    Err(why) => crate::localization::error_text(&why),
+                };
+                app.ui.status.clone_from(&app.plugin_slot.note);
+                return;
+            }
             let Some((track, slot)) = app.plugin_slot.slot else {
                 // No slot aimed at: the selected track's first free insert, as the browser does with no target.
                 crate::plugin_browser::insert_for(app, None, p, preset.as_deref());

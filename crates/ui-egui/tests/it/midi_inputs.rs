@@ -25,6 +25,7 @@ fn harness_with(disabled: &[&str], devices: &[&str]) -> Harness<'static, SoundAp
     app.midi_inputs = Some(MidiInputs::with_port_names(names(disabled), names(devices)));
     app.ui.midi_inputs_off = names(disabled);
     app.ui.show_playback_engine = true;
+    app.ui.audio_page = orion_ui_egui::AudioPage::Midi;
     let mut h = Harness::builder().with_context_setup(orion_ui_egui::framework::install_headless).with_size(vec2(1600.0, 1000.0)).build_ui_state(
         |ui, app: &mut SoundApp| {
             app.logic(&ui.ctx().clone());
@@ -50,7 +51,7 @@ fn port(h: &Harness<'_, SoundApp>, name: &str) -> Option<(bool, bool)> {
 #[test]
 fn every_midi_device_has_a_labelled_switch_that_shows_its_state() {
     let h = harness(&["Drum Pad"]);
-    h.get_by_label("MIDI inputs");
+    assert!(h.query_all_by_label("MIDI inputs").count() > 1, "the page and its heading");
     // A checkbox per device, named after it, so a screen reader says which device it switches.
     let keys = h.get_by_role_and_label(Role::CheckBox, "Keys");
     let pad = h.get_by_role_and_label(Role::CheckBox, "Drum Pad");

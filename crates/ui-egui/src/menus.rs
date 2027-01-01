@@ -120,6 +120,8 @@ pub const UI_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
     ("window.midi_track_offsets", "MIDI Track Offsets", "", None),
     ("window.import_aaf", "Import Session Data (AAF)", "", None),
     ("window.playback_engine", "Playback Engine", "", None),
+    ("window.hardware", "Hardware Setup", "", None),
+    ("window.midi_input_devices", "MIDI Input Devices", "", None),
     ("ui.audio_device", "Audio Device", "", None),
     ("ui.audio_load", "Audio Load", "", None),
     ("ui.audiosuite", "AudioSuite with a Plugin", "", None),
@@ -909,7 +911,6 @@ pub(crate) fn params_for(path: &str, id: &str) -> Value {
             l if let Some(db) = listen_level(l) => json!({"level_db": db}),
             _ => json!({"mode": "sip"}),
         },
-        "clip.rating" => json!({"rating": leaf.parse::<u8>().unwrap_or(0)}),
         "track.change_width" => json!({"format": leaf}),
         "view.mix_section" => json!({"section": mix_section_id(leaf)}),
         "audiosuite.process" => json!({"process": AUDIOSUITE.iter().find(|(p, _)| *p == path).map_or("", |(_, x)| *x)}),
@@ -921,9 +922,9 @@ pub(crate) fn params_for(path: &str, id: &str) -> Value {
 pub(crate) const MENU_WINDOWS: &[(&str, &str)] = &[
     ("Setup > Appearance", "window.ui_customization"),
     ("File > Import > Session Data...", "file.import_aaf"),
-    ("Setup > Hardware...", "window.playback_engine"),
+    ("Setup > Hardware...", "window.hardware"),
     ("Setup > Playback Engine...", "window.playback_engine"),
-    ("Setup > MIDI > MIDI Input Devices...", "window.playback_engine"),
+    ("Setup > MIDI > MIDI Input Devices...", "window.midi_input_devices"),
     ("Setup > Peripherals...", "window.peripherals"),
     ("Setup > MIDI > MIDI Studio...", "window.midi_studio"),
     ("Setup > MIDI > MIDI Beat Clock...", "window.midi_beat_clock"),
@@ -1419,7 +1420,17 @@ pub fn run_ui_command(app: &mut SoundApp, id: &str, p: &Value) -> Option<Result<
         "window.input_quantize" => toggle(&mut app.ui.show_input_quantize),
         "window.rtp" => toggle(&mut app.ui.show_rtp),
         "window.midi_track_offsets" => toggle(&mut app.ui.show_midi_offsets),
-        "window.playback_engine" => toggle(&mut app.ui.show_playback_engine),
+        "window.playback_engine" | "window.hardware" | "window.midi_input_devices" => {
+            let page = match id {
+                "window.hardware" => crate::AudioPage::Hardware,
+                "window.playback_engine" => crate::AudioPage::Engine,
+                _ => crate::AudioPage::Midi,
+            };
+            // Open on another page, it turns to this one.
+            let turn = app.ui.show_playback_engine && app.ui.audio_page != page;
+            app.ui.audio_page = page;
+            if turn { json!({"value": true}) } else { toggle(&mut app.ui.show_playback_engine) }
+        }
         // The engine catalog already exposes this command. Handling it here keeps the menu,
         // control channel and scripted callers on the same public command id.
         "setup.preferences" => {

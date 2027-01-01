@@ -356,7 +356,7 @@ fn insert_turns_off_when_the_search_no_longer_lists_the_selection() {
 /// Only the items in view are laid out, in the list and in the grid; the rest is scrolled to.
 #[test]
 fn only_the_items_in_view_are_laid_out() {
-    let total = orion_dsp::plugins().iter().filter(|p| !p.is_instrument).count();
+    let total = orion_dsp::plugins().len();
     let mut h = harness(app(true));
     h.state_mut().run("ui.plugin_slot", json!({"slot": 0})).unwrap();
     h.run_steps(4);
@@ -366,4 +366,22 @@ fn only_the_items_in_view_are_laid_out() {
     h.run_steps(3);
     let tiles = h.query_all_by_role(Role::ListBoxOption).count();
     assert!(tiles > 0 && tiles < total, "{tiles} of {total} laid out in the grid");
+}
+
+/// An instrument is listed too: it goes on an instrument track, a new one when none is selected.
+#[test]
+fn an_instrument_in_the_panel_goes_on_an_instrument_track() {
+    let mut h = harness(app(true));
+    let v = voice(&h);
+    h.state_mut().run("ui.plugin_slot", json!({"track": v.0, "slot": 0})).unwrap();
+    h.state_mut().plugin_slot.search = "Daft Mug".into();
+    h.run_steps(3);
+    let tracks = h.state().engine.session().tracks.len();
+    crate::plugin_browser::press(&mut h, egui::Key::ArrowDown);
+    crate::plugin_browser::press(&mut h, egui::Key::Enter);
+    h.run_steps(3);
+    let s = h.state().engine.session();
+    assert_eq!(s.tracks.len(), tracks + 1, "a track of its own");
+    assert!(s.tracks.iter().any(|t| t.instrument.as_ref().is_some_and(|i| i.plugin == "daft_mug")));
+    assert!(s.track(v).is_some_and(|t| t.mixer.inserts[0].is_none()), "the slot stays empty");
 }

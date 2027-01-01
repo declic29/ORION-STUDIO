@@ -194,6 +194,54 @@ pub(crate) fn title_band(p: &Painter, band: Rect, title: &str) -> Rect {
     Rect::from_center_size(pos2(band.max.x - 20.0, band.min.y + 19.0), vec2(26.0, 26.0))
 }
 
+/// Keeps what is under the `band` of a window from moving it when it is dragged: there a drag goes over switches and boxes.
+/// Before the contents, which come over it.
+pub(crate) fn hold_still(ui: &Ui, band: Rect) {
+    let rest = Rect::from_min_max(band.left_bottom(), pos2(band.max.x, f32::MAX)).intersect(ui.clip_rect());
+    ui.interact(rest, ui.scope_id().with("hold still"), Sense::DRAG);
+}
+
+/// How high [`picture_band`] is.
+pub(crate) const PICTURE_BAND: f32 = 96.0;
+
+/// A band over a window with a picture of its own: the picture (its name, its file, its width to its height), the title and
+/// what it is about, which may have a colored dot before it. Whether its cross was pressed. Drawn after the rest of the
+/// window, so that the cross is the last stop of the keyboard.
+pub(crate) fn picture_band(
+    ui: &mut Ui,
+    band: Rect,
+    (name, file, ratio): (&'static str, &[u8], f32),
+    title: &str,
+    about: &str,
+    dot: Option<Color32>,
+) -> bool {
+    let p = ui.painter().clone();
+    let t = Tokens::current();
+    p.rect_filled(band, CornerRadius { nw: ROUND, ne: ROUND, sw: 0, se: 0 }, t.menu_bar);
+    p.hline(band.x_range(), band.max.y, Stroke::new(1.0, t.border));
+    let high = band.height() - 14.0;
+    let picture = Rect::from_min_size(band.min + vec2(16.0, 7.0), vec2(high * ratio, high));
+    paint_picture(&p, name, file, picture, Color32::WHITE);
+    let at = pos2(picture.max.x + 18.0, band.center().y);
+    let room = band.max.x - 48.0 - at.x;
+    p.text(at - vec2(0.0, 11.0), egui::Align2::LEFT_CENTER, title, theme::bold(20.0), t.text);
+    let indent = if let Some(color) = dot {
+        p.circle_filled(at + vec2(4.0, 13.5), 4.0, color);
+        15.0
+    } else {
+        0.0
+    };
+    words(&p, at + vec2(indent, 13.0), room - indent, about, theme::regular(12.5), t.text_dim);
+    // Read out as well, and in full when it is cut short here.
+    let line = Rect::from_min_size(at + vec2(0.0, 4.0), vec2(room, 18.0));
+    let said = ui.interact(line, ui.scope_id().with("picture band about"), Sense::hover());
+    said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, about));
+    let cross_at = Rect::from_center_size(pos2(band.max.x - 24.0, band.min.y + 24.0), vec2(28.0, 28.0));
+    let (resp, lit) = button(ui, cross_at, "cross", crate::localization::text("Close"), true);
+    cross(&p, cross_at, lit);
+    resp.clicked()
+}
+
 /// The cross in `r`, `lit` as [`button`] gives it.
 pub(crate) fn cross(p: &Painter, r: Rect, lit: f32) {
     let t = Tokens::current();

@@ -61,6 +61,7 @@ here. The subset uses default_fonts; the parent face uses monochrome_emoji_fonts
 | `crates/engrave/cpp/verovio/data/fonts/` (all files) | Leipzig (RISM Digital Center), Bravura (Steinberg Media Technologies), Tinos (Steve Matteson) | <https://github.com/rism-digital/verovio>, version 6.5.0 | SIL Open Font License 1.1 (`crates/engrave/cpp/verovio/data/fonts/Tinos-OFL.txt`; the music fonts name it in themselves) |
 | `assets/headphones/` (all files) | Corrections de casques, courbes d'écoute et pièces, tirées des données d'ASH-Toolset | Shanon Pearce, https://github.com/shanonpearce/ASH-Toolset ; mesures : voir NOTICE | AGPL-3.0 ; mesures CC BY 3.0 et 4.0 |
 | `assets/theme/` (all files) | Icônes du thème clair, sombre et automatique | images fournies par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
+| `assets/dialogs/` (all files) | Icône de la fenêtre des groupes de pistes | fournie par le propriétaire d'Orion-Studio (declic29), réduite | Orion-Studio |
 | `assets/plug-ins/` (all files) | Images des plug-ins intégrés dans la bibliothèque de plug-ins | captures de leurs fenêtres dans Orion-Studio ; fond et logo de Daft Mug comme `assets/daft_mug/` | Orion-Studio |
 | `assets/dashboard/` (all files) | Nom d'Orion Studio | tiré du modèle fourni par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/intro/` (all files) | Animation d'ouverture : fond, emblème et nom | images fournies par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
@@ -68,6 +69,7 @@ here. The subset uses default_fonts; the parent face uses monochrome_emoji_fonts
 | `assets/fonts/NotoSansSC-OrionSubset.ttf` | Google LLC / Noto Project Authors | Noto Sans SC variable font, subset to the UI glyph set and pinned at weight 400 (generated with fontTools by `docs/i18n/tools/subset_web_font.py`) | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) |
 | `assets/fonts/OFL.txt` | Noto Project Authors / SIL | SIL Open Font License 1.1 text | OFL-1.1 |
 | `assets/app-icon/orion-logo.png` | Logo d'Orion-Studio | fourni par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
+| `assets/app-icon/orion-studio-logo.png` | Logo et nom d'Orion-Studio | fournis par le propriétaire d'Orion-Studio (declic29), réduits | Orion-Studio |
 | `assets/app-icon/icon.svg` | Orion-Studio | rendered from `orion-logo.png` by `packaging/icons.py` | Orion-Studio |
 | `packaging/macos/dmg/` (all files) | @XusBadia | original (macOS DMG window background and layout, from the app icon; see `packaging/macos/dmg/README.md`) | MIT OR Apache-2.0 |
 | `assets/app-icon/orion-1024.png` | Orion-Studio | rendered from `orion-logo.png` by `packaging/icons.py` | Orion-Studio |

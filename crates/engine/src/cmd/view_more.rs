@@ -120,7 +120,6 @@ pub fn specs() -> Vec<CommandSpec> {
         flag!("view.clip_name", "Name", ["View", "Clip"], "view.clip.name"),
         flag!("view.clip_channel_name", "Channel Name", ["View", "Clip"], "view.clip.channel_name"),
         flag!("view.clip_scene_take", "Scene And Take", ["View", "Clip"], "view.clip.scene_take"),
-        flag!("view.clip_rating", "Rating", ["View", "Clip"], "view.clip.rating"),
         flag!("view.clip_overlap_shadows", "Overlap Shadows", ["View", "Clip"], "view.clip.overlap_shadows"),
         flag!("view.clip_transparency", "Transparency", ["View", "Clip"], "view.clip.transparency"),
         flag!("view.clip_overwrite_indicator", "Overwrite Indicator", ["View", "Clip"], "view.clip.overwrite_indicator"),
@@ -198,11 +197,11 @@ mod tests {
     #[test]
     fn flags_toggle_and_persist() {
         let mut e = Engine::default();
-        let r = e.execute("view.clip_rating", &json!({})).unwrap();
+        let r = e.execute("view.clip_scene_take", &json!({})).unwrap();
         assert_eq!(r["value"], true);
-        assert!(e.session().edit.flag("view.clip.rating"));
-        e.execute("view.clip_rating", &json!({})).unwrap();
-        assert!(!e.session().edit.flag("view.clip.rating"));
+        assert!(e.session().edit.flag("view.clip.scene_take"));
+        e.execute("view.clip_scene_take", &json!({})).unwrap();
+        assert!(!e.session().edit.flag("view.clip.scene_take"));
         e.execute("view.edit_io", &json!({"value": true})).unwrap();
         let text = e.session().to_json().unwrap();
         let back = orion_model::Session::from_json(&text).unwrap();

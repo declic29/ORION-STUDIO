@@ -201,7 +201,6 @@ const MADE: &[&str] = &[
     "clip.gain_point",
     "clip.rename",
     "clip.color",
-    "clip.rating",
     "clip.elastic_properties",
     "clip.effects_set",
     "clip.place_source",
@@ -409,7 +408,6 @@ fn command(step: Step, s: &Session) -> Option<(&'static str, Value)> {
             }
             "clip.rename" => json!({"clip": clip?, "name": format!("Clip {}", d.below(5))}),
             "clip.color" => json!({"clips": [clip?], "color": [d.below(256), 40, 90]}),
-            "clip.rating" => json!({"clips": [clip?], "rating": d.below(6)}),
             "clip.elastic_properties" => json!({"clips": [clip?], "ratio": d.real(0.5, 2.0)}),
             "clip.effects_set" => json!({"clips": [clip?], "params": {"gain": d.real(-6.0, 6.0)}}),
             "clip.place_source" => json!({"source": d.of(&s.sources)?.id.0, "track": track, "at": at}),

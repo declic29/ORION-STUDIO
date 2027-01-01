@@ -702,7 +702,6 @@ fn menu_translate(source: &str) -> Option<&'static str> {
         "Quantize to Grid" => "Kvantisoi ruudukkoon",
         "Quantize..." => "Kvantisoi...",
         "QuickPunch" => "QuickPunch",
-        "Rating" => "Arvio",
         "Real-Time Properties" => "Reaaliaikaiset ominaisuudet",
         "Recti-Fi" => "Recti-Fi",
         "Rectified" => "Tasasuunnattu",

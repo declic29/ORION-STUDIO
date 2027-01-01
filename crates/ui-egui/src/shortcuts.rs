@@ -1049,11 +1049,7 @@ fn fixed_more(app: &mut SoundApp, key: Key, m: Modifiers, mac: bool) -> bool {
             let _ = app.run("edit.tab", json!({"back": m.alt || (!mac && m.ctrl), "extend": m.shift}));
             true
         }
-        // The registry's key families "Cmd+Alt+0-5" and "Cmd+Ctrl+1-5", which `parse` can't read ("Cmd+Alt+[ / ]" is in `zoom_key`).
-        Key::Num0 | Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5 if mods_match(Modifiers::COMMAND | Modifiers::ALT, m, mac) => {
-            let _ = app.run("clip.rating", json!({"rating": digit(key)}));
-            true
-        }
+        // The registry's key family "Cmd+Ctrl+1-5", which `parse` can't read ("Cmd+Alt+[ / ]" is in `zoom_key`).
         Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5 if mods_match(Modifiers::COMMAND | Modifiers::CTRL, m, mac) => {
             let _ = app.run("view.zoom_preset", json!({"preset": digit(key)}));
             true
@@ -1838,7 +1834,7 @@ mod tests {
             assert_eq!(menu_key_equivalent(typed), None, "{typed}");
         }
         // Key families the dispatcher reads in `fixed`, not through `parse`.
-        for family in ["Cmd+Alt+[ / ]", "Cmd+Ctrl+1-5", "Cmd+Alt+0-5", ""] {
+        for family in ["Cmd+Alt+[ / ]", "Cmd+Ctrl+1-5", ""] {
             assert_eq!(menu_key_equivalent(family), None, "{family}");
         }
     }
@@ -1924,9 +1920,8 @@ mod tests {
     #[test]
     fn the_keys_of_a_command_run_that_command() {
         // The texts that stand for several keys; those have code of their own.
-        const SEVERAL_KEYS: [&str; 9] = [
+        const SEVERAL_KEYS: [&str; 8] = [
             "F1-F4, Alt+1-4, `",
-            "Cmd+Alt+0-5",
             "Cmd+Ctrl+1-5",
             "Cmd+Alt+[ / ]",
             "Shift+=/-",

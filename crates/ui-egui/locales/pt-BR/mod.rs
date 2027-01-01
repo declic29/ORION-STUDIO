@@ -731,7 +731,6 @@ fn menu_translate(source: &str) -> Option<&'static str> {
         "Quantize to Grid" => "Quantizar para a grade",
         "Quantize..." => "Quantizar...",
         "QuickPunch" => "QuickPunch",
-        "Rating" => "Classificação",
         "Real-Time Properties" => "Propriedades em tempo real",
         "Recti-Fi" => "Recti-Fi",
         "Rectified" => "Retificado",

@@ -175,7 +175,6 @@ View > Clip > Processing State
 View > Clip > Name
 View > Clip > Channel Name
 View > Clip > Scene And Take
-View > Clip > Rating
 View > Clip > Overlap Shadows
 View > Clip > Transparency
 View > Clip > Overwrite Indicator
@@ -285,12 +284,6 @@ Clip > Edit Lock/Unlock
 Clip > Time Lock/Unlock
 Clip > Send to Back
 Clip > Bring to Front
-Clip > Rating > none
-Clip > Rating > 1
-Clip > Rating > 2
-Clip > Rating > 3
-Clip > Rating > 4
-Clip > Rating > 5
 Clip > Group
 Clip > Ungroup
 Clip > Ungroup All

@@ -340,3 +340,25 @@ fn an_unused_asio_driver_is_offered_and_a_failed_change_is_taken_back() {
     assert!(h.query_by_label_contains("Its ASIO driver is installed").is_none());
     assert!(h.state().ui.asio_hint_off);
 }
+
+/// Hardware, Playback Engine and MIDI Input Devices open the same window, each on its own page; the other one's item turns to
+/// its page rather than closing it.
+#[test]
+fn each_menu_item_opens_its_page_of_the_audio_settings() {
+    use orion_ui_egui::AudioPage;
+    let mut h = playback_engine_harness(256);
+    assert!(h.query_by_role_and_label(Role::Window, "Playback Engine").is_some());
+    for (command, page, shown) in [
+        ("window.hardware", AudioPage::Hardware, "Output device"),
+        ("window.midi_input_devices", AudioPage::Midi, "No audio engine, so MIDI devices are not opened."),
+        ("window.playback_engine", AudioPage::Engine, "Buffer size"),
+    ] {
+        h.state_mut().run(command, json!({})).unwrap();
+        h.run_steps(3);
+        assert!(h.state().ui.show_playback_engine && h.state().ui.audio_page == page, "{command}");
+        assert!(h.query_all_by_label(shown).next().is_some(), "{command} shows {shown}");
+        assert!(h.query_by_label("Refresh devices").is_some(), "the foot is on every page");
+    }
+    h.state_mut().run("window.playback_engine", json!({})).unwrap();
+    assert!(!h.state().ui.show_playback_engine, "the same item again closes it");
+}

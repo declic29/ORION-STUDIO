@@ -1044,20 +1044,13 @@ pub(crate) fn draw_clip_labels(painter: &egui::Painter, s: &Session, tl: Rect, l
         return;
     }
     let show_name = clip_name_shown(s, lane);
-    let marks = clip_marks(clip, s.edit.flag("view.clip.rating"));
-    draw_clip_pills(painter, lane, r, show_name.then_some(clip.name.as_str()), &marks);
+    let marks = clip_marks(clip);
+    draw_clip_pills(painter, lane, r, show_name.then_some(clip.name.as_str()), marks);
 }
 
-/// The marks a clip carries at its top-right: its star rating and a lock when edit- or time-locked.
-pub(super) fn clip_marks(clip: &Clip, show_rating: bool) -> String {
-    let mut marks = if show_rating && clip.rating > 0 { "★".repeat(usize::from(clip.rating.min(5))) } else { String::new() };
-    if clip.edit_locked || clip.time_locked {
-        if !marks.is_empty() {
-            marks.push(' ');
-        }
-        marks.push('🔒');
-    }
-    marks
+/// The mark a clip carries at its top-right: a lock when edit- or time-locked.
+pub(super) fn clip_marks(clip: &Clip) -> &'static str {
+    if clip.edit_locked || clip.time_locked { "🔒" } else { "" }
 }
 
 /// Gap between a pill and the clip outline's inner edge (so the pill sits 1 pt inside the outline).
@@ -1098,7 +1091,7 @@ pub(super) fn marks_pill_left(left: f32, clip_right: f32, w: f32) -> Option<f32>
     (x >= left).then_some(x)
 }
 
-/// The clip's name as a small rounded pill at its top-left, and its marks (rating, lock) as a matching pill at the
+/// The clip's name as a small rounded pill at its top-left, and its mark (a lock) as a matching pill at the
 /// top-right. The name keeps clear of the marks and floats to the left edge of the lane when the clip starts
 /// off-screen, so it stays readable while scrolling.
 fn draw_clip_pills(painter: &egui::Painter, lane: Rect, r: Rect, name: Option<&str>, marks: &str) {

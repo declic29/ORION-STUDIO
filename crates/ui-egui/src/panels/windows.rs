@@ -2,7 +2,7 @@
 
 use crate::form;
 use crate::theme::{Tokens, mono};
-use crate::{RECORD_OFFSET_LIMIT, SoundApp};
+use crate::{AudioPage, RECORD_OFFSET_LIMIT, SoundApp};
 use egui::{Color32, Sense, vec2};
 use orion_model::{AutomationMode, ClipContent, SESSION_EXTENSIONS};
 use orion_playback::AudioConfig;
@@ -860,8 +860,8 @@ fn clear_replaced_edits_status(app: &mut SoundApp) {
     }
 }
 
-/// The choices of the Playback Engine window, edited in `draft`.
-fn device_rows(app: &SoundApp, ui: &mut egui::Ui, systems: &[AudioSystem], draft: &mut AudioConfig) {
+/// The devices to open and their rate, edited in `draft`.
+fn device_rows(ui: &mut egui::Ui, systems: &[AudioSystem], draft: &mut AudioConfig) {
     form::row(ui, crate::localization::text("Audio system"), |ui, name| {
         let def = systems.iter().find(|s| s.is_default).map_or("none".to_string(), |s| s.name.clone());
         let shown = draft.system.clone().unwrap_or_else(|| crate::localized_format!("Default ({default})", default = def));
@@ -890,6 +890,11 @@ fn device_rows(app: &SoundApp, ui: &mut egui::Ui, systems: &[AudioSystem], draft
     form::row(ui, crate::localization::text("Sample rate"), |ui, _| {
         number_combo(ui, "pe-rate", "Sample rate", &mut draft.sample_rate, out.map_or(&[][..], |d| &d.sample_rates), "Hz");
     });
+}
+
+/// The buffer size, edited in `draft`.
+fn buffer_size_row(app: &SoundApp, ui: &mut egui::Ui, systems: &[AudioSystem], draft: &mut AudioConfig) {
+    let out = chosen_system(systems, draft).and_then(|s| chosen_device(&s.outputs, draft.output.as_deref()));
     form::row(ui, crate::localization::text("Buffer size"), |ui, _| {
         // The combo lists standard power-of-two sizes. `setup.playback_engine` does not round
         // onto this list: it keeps any integer 16..=8192, the same as `ui.audio_device`.
@@ -944,6 +949,10 @@ fn running_rows(app: &mut SoundApp, ui: &mut egui::Ui) {
     let resampled = app.player().is_some_and(|p| !p.silent && p.device_rate != sr);
     let note = if resampled { crate::localization::text(" (resampled to the device rate)") } else { "" };
     form::value(ui, crate::localization::text("Session rate"), crate::localized_format!("{sr} Hz{note}", sr = sr, note = note));
+}
+
+/// Where recorded takes are put.
+fn record_offset_row(app: &mut SoundApp, ui: &mut egui::Ui) {
     form::row(ui, crate::localization::text("Record offset"), |ui, _| {
         ui.label(crate::localization::text("samples"));
         let mut offset = app.ui.record_offset;
@@ -956,12 +965,105 @@ fn running_rows(app: &mut SoundApp, ui: &mut egui::Ui) {
             app.ui.status = e;
         }
     });
-    form::note(ui, crate::localization::text("The mix runs in 512-sample blocks; the buffer size sets the device's own latency."));
-    form::foot(ui, |ui| {
+}
+
+/// Delay compensation, and the memory for what is played from disk.
+fn playback_rows(app: &mut SoundApp, ui: &mut egui::Ui) {
+    let mut dc = app.engine.session().edit.delay_compensation;
+    if form::switch(ui, &mut dc, crate::localization::text("Delay compensation")).changed() {
+        let _ = app.run("options.delay_compensation", json!({"value": dc}));
+    }
+    if cfg!(not(target_arch = "wasm32")) {
+        disk_cache_row(app, ui);
+    }
+}
+
+/// The keys at the foot of the audio settings that the window acts on.
+#[derive(Clone, Copy, PartialEq)]
+enum AudioKey {
+    Refresh,
+    Revert,
+    Apply,
+}
+
+/// The foot of the audio settings, the same on every page: what was changed is applied or taken back here.
+fn audio_foot(app: &mut SoundApp, ui: &mut egui::Ui, changed: bool, waiting: bool) -> Option<AudioKey> {
+    let mut pressed = None;
+    ui.horizontal(|ui| {
+        if ui.add_enabled(!waiting, egui::Button::new(crate::localization::text("Refresh devices"))).clicked() {
+            pressed = Some(AudioKey::Refresh);
+        }
         if ui.button(crate::localization::text("Reconnect audio device")).clicked() {
             app.reconnect_audio();
         }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let name = crate::localization::text("Apply");
+            let button = if changed { crate::widgets::primary_button(name) } else { egui::Button::new(name) };
+            let hint = crate::localization::text("Reopen the audio devices with these settings");
+            if ui.add_enabled(changed, button).on_hover_text(hint).clicked() {
+                pressed = Some(AudioKey::Apply);
+            }
+            if changed && ui.button(crate::localization::text("Revert")).clicked() {
+                pressed = Some(AudioKey::Revert);
+            }
+        });
     });
+    pressed
+}
+
+/// What came of drawing the audio settings window.
+struct AudioShown {
+    window: Option<egui::InnerResponse<Option<()>>>,
+    closed: bool,
+    pressed: Option<AudioKey>,
+}
+
+/// The audio settings window around a page: the band with the interface and how it runs, the pages, and the foot that `page`
+/// gives once it is drawn.
+fn audio_window<F: FnOnce(&mut SoundApp, &mut egui::Ui) -> Option<AudioKey>>(
+    app: &mut SoundApp,
+    ctx: &egui::Context,
+    page: impl FnOnce(&mut SoundApp, &mut egui::Ui) -> F,
+) -> AudioShown {
+    use crate::dashboard;
+    const PAGES: [(AudioPage, &str, &str); 3] = [
+        (AudioPage::Hardware, "Hardware", "Hardware"),
+        (AudioPage::Engine, "Playback Engine", "Playback Engine"),
+        (AudioPage::Midi, "MIDI inputs", "MIDI Input Devices"),
+    ];
+    let t = Tokens::current();
+    let title = PAGES.iter().find(|p| p.0 == app.ui.audio_page).map_or("Playback Engine", |p| p.2);
+    let (mut closed, mut pressed) = (false, None);
+    let window = crate::window_style::window(crate::localization::text(title)).id(egui::Id::unique("Playback Engine")).title_bar(false);
+    let window = window.collapsible(false).resizable(false).drag_area(egui::WindowDrag::Anywhere).frame(crate::dialogs::banded_frame());
+    let shown = window.show(ctx, |ui| {
+        form::dress(ui);
+        ui.set_width(680.0_f32.min(ctx.content_rect().width() - 24.0));
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let (band, _) = ui.allocate_exact_size(vec2(ui.available_width(), dashboard::PICTURE_BAND), egui::Sense::hover());
+        dashboard::hold_still(ui, band);
+        let margin = egui::Margin { left: 16, right: 16, top: 12, bottom: 4 };
+        let foot = egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            form::tabs(ui, &mut app.ui.audio_page, PAGES.map(|(page, name, _)| (page, crate::localization::text(name))), |_| false);
+            // As high as the longest page, so that the window doesn't jump from one to the other.
+            let room = (ctx.content_rect().height() - 250.0).clamp(140.0, 470.0);
+            let pages = egui::ScrollArea::vertical().id_salt(("audio_page", app.ui.audio_page as u8)).max_height(room).min_scrolled_height(room);
+            pages.auto_shrink(false).show(ui, |ui| page(app, ui)).inner
+        });
+        let round = egui::CornerRadius { nw: 0, ne: 0, sw: dashboard::ROUND, se: dashboard::ROUND };
+        let frame = egui::Frame::NONE.fill(t.toolbar_bg).corner_radius(round).inner_margin(egui::Margin::symmetric(16, 10));
+        let at = frame.show(ui, |ui| pressed = (foot.inner)(app, ui)).response.rect;
+        ui.painter().hline(at.x_range(), at.min.y, egui::Stroke::new(1.0, t.border));
+        let runs = app.player().is_some_and(|p| !p.silent && !p.lost() && !p.output_pending());
+        let picture = ("audio interface", include_bytes!("../../../../assets/dialogs/audio.png").as_slice(), 1072.0 / 572.0);
+        let dot = Some(if runs { t.meter_green } else { t.meter_red });
+        closed = dashboard::picture_band(ui, band, picture, crate::localization::text(title), &output_line(app), dot);
+    });
+    if let Some(window) = &shown {
+        let _ = ctx.accesskit_node_builder(window.response.id, |node| node.set_label(crate::localization::text(title)));
+    }
+    AudioShown { window: shown, closed, pressed }
 }
 
 /// Setup › Playback Engine / Hardware: choose the audio system, devices, rate and buffer size.
@@ -997,31 +1099,32 @@ pub fn playback_engine(app: &mut SoundApp, ctx: &egui::Context) {
         }
         None => app.ui.audio.clone(),
     };
-    let mut refresh = false;
-    let mut apply = false;
     let waiting = app.player().is_some_and(orion_playback::Player::output_pending);
     let systems = audio_systems(ctx, false, waiting);
-    settings(ctx, &mut open, "Playback Engine", 620.0, |ui| {
+    let shown = audio_window(app, ctx, |app, ui| {
         if app.player().is_some_and(orion_playback::Player::lost) {
             form::notice(ui, Tokens::current().meter_red, crate::localization::text("The audio device is gone."), |_| ());
         }
-        crate::audio_advice::asio_note(app, ui);
-        form::section(ui, crate::localization::text("Audio device"), |ui| {
-            device_rows(app, ui, &systems, &mut draft);
-            form::foot(ui, |ui| {
-                let changed = draft != app.ui.audio;
-                let name = crate::localization::text("Apply");
-                let button = if changed { crate::widgets::primary_button(name) } else { egui::Button::new(name) };
-                let hint = crate::localization::text("Reopen the audio devices with these settings");
-                apply = ui.add_enabled(changed, button).on_hover_text(hint).clicked();
-                if changed && ui.button(crate::localization::text("Revert")).clicked() {
-                    draft = app.ui.audio.clone();
-                }
-                refresh = ui.add_enabled(!waiting, egui::Button::new(crate::localization::text("Refresh devices"))).clicked();
-            });
-        });
         let choice = app.ui.audio.clone();
-        crate::audio_advice::buffer_row(app, ui, waiting || draft != choice);
+        match app.ui.audio_page {
+            AudioPage::Hardware => {
+                crate::audio_advice::asio_note(app, ui);
+                form::section(ui, crate::localization::text("Audio device"), |ui| device_rows(ui, &systems, &mut draft));
+                form::section(ui, crate::localization::text("In use now"), |ui| running_rows(app, ui));
+            }
+            AudioPage::Engine => {
+                crate::audio_advice::asio_note(app, ui);
+                form::section(ui, crate::localization::text("Buffer and latency"), |ui| {
+                    buffer_size_row(app, ui, &systems, &mut draft);
+                    form::note(ui, crate::localization::text("The mix runs in 512-sample blocks; the buffer size sets the device's own latency."));
+                    form::wide(ui, |ui| ui.vertical(|ui| crate::audio_advice::buffer_row(app, ui, waiting || draft != choice)));
+                    form::value(ui, crate::localization::text("Latency"), latency_line(app));
+                    record_offset_row(app, ui);
+                });
+                form::section(ui, crate::localization::text("Playback"), |ui| playback_rows(app, ui));
+            }
+            AudioPage::Midi => form::section(ui, crate::localization::text("MIDI inputs"), |ui| midi_inputs(app, ui)),
+        }
         if app.ui.audio != choice {
             // The search or ASIO opened the device anew.
             draft = app.ui.audio.clone();
@@ -1033,18 +1136,15 @@ pub fn playback_engine(app: &mut SoundApp, ctx: &egui::Context) {
         } else if ui.ctx().data(|d| d.get_temp::<bool>(replaced_id)).unwrap_or(false) {
             form::notice(ui, ui.visuals().warn_fg_color, crate::localization::text(REPLACED_EDITS), |_| ());
         }
-        form::section(ui, crate::localization::text("In use now"), |ui| running_rows(app, ui));
-        form::section(ui, crate::localization::text("Playback"), |ui| {
-            let mut dc = app.engine.session().edit.delay_compensation;
-            if form::switch(ui, &mut dc, crate::localization::text("Delay compensation")).changed() {
-                let _ = app.run("options.delay_compensation", json!({"value": dc}));
-            }
-            if cfg!(not(target_arch = "wasm32")) {
-                disk_cache_row(app, ui);
-            }
-        });
-        form::section(ui, crate::localization::text("MIDI inputs"), |ui| midi_inputs(app, ui));
+        let changed = draft != app.ui.audio;
+        move |app: &mut SoundApp, ui: &mut egui::Ui| audio_foot(app, ui, changed, waiting)
     });
+    super::escape::window(ctx, &shown.window, &mut open);
+    open &= !shown.closed;
+    let (refresh, apply) = (shown.pressed == Some(AudioKey::Refresh), shown.pressed == Some(AudioKey::Apply));
+    if shown.pressed == Some(AudioKey::Revert) {
+        draft = app.ui.audio.clone();
+    }
     if refresh {
         audio_systems(ctx, true, waiting);
     }

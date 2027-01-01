@@ -2689,6 +2689,22 @@ pub(super) fn translate(source: &str) -> Option<&'static str> {
         "Drag to change the height of the groups; double-click puts it back" => {
             "Glisser pour changer la hauteur des groupes ; double-cliquer la remet comme au départ"
         }
+        "{plugin} plays on {track}" => "{plugin} joue sur {track}",
+        "Attribute preset: none" => "Preset d'attributs : aucun",
+        "What it does" => "Ce que fait le groupe",
+        "Linked controls" => "Réglages liés",
+        "What is done to a clip or a selection on one of the tracks is done on all of them" => {
+            "Ce qui est fait sur un clip ou une sélection d'une des pistes est fait sur toutes"
+        }
+        "The mixer's controls ticked below move together" => "Les réglages de la table de mixage cochés plus bas bougent ensemble",
+        "Tracks that are edited and mixed together" => "Des pistes éditées et mixées ensemble",
+        "Tick at least one track." => "Cocher au moins une piste.",
+        "Takes every track out of the group" => "Retire toutes les pistes du groupe",
+        "Puts every track in the group" => "Met toutes les pistes dans le groupe",
+        "Hardware" => "Matériel",
+        "Hardware Setup" => "Configuration matérielle",
+        "MIDI Input Devices" => "Périphériques d'entrée MIDI",
+        "Buffer and latency" => "Tampon et latence",
         "A bounce is already running" => "Un bounce est déjà en cours",
         "a clip on the timeline, which is removed too." => "un clip de la timeline, qui est aussi retiré.",
         "About" => "À propos",
@@ -3568,7 +3584,6 @@ pub(super) fn translate(source: &str) -> Option<&'static str> {
         "Range" => "Plage",
         "Rate" => "Vitesse",
         "Rate (BPM)" => "Vitesse (BPM)",
-        "Rating" => "Évaluation",
         "Ratio" => "Ratio",
         "read" => "read",
         "Real name" => "Nom réel",

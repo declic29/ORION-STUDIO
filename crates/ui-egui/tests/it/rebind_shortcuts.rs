@@ -719,11 +719,11 @@ fn delete_still_clears_when_clear_has_other_keys() {
     assert!(h.state().engine.can_undo(), "Delete cleared the selection");
 }
 
-/// A command that needs a choice (which tool, which rating) cannot run from one shortcut, so its keys stay.
+/// A command that needs a choice (which tool, which zoom preset) cannot run from one shortcut, so its keys stay.
 #[test]
 fn a_command_that_needs_a_choice_is_refused_and_keeps_its_keys() {
     let mut app = demo();
-    for id in ["edit.tool", "clip.rating"] {
+    for id in ["edit.tool", "view.zoom_preset"] {
         let refused = app.run("ui.shortcut", json!({"command": id, "shortcut": "K"})).unwrap_err();
         assert!(refused.contains("fixed"), "{id}: {refused}");
         assert!(!app.ui.shortcuts.is_changed(id));
@@ -756,11 +756,7 @@ fn a_command_that_needs_a_value_is_refused() {
 /// is said, and comes back when that command lets it go or the one that had it is reset.
 #[test]
 fn a_key_of_a_command_with_several_is_taken_from_it_and_comes_back() {
-    for (id, key, left) in [
-        ("edit.tool", "F8", "F5, F6, F7, F9, Cmd+6, Cmd+7"),
-        ("edit.mode", "`", "F1, F2, F3, F4, Alt+1, Alt+2, Alt+3, Alt+4"),
-        ("clip.rating", "Cmd+Alt+0", "Cmd+Alt+1, Cmd+Alt+2, Cmd+Alt+3, Cmd+Alt+4, Cmd+Alt+5"),
-    ] {
+    for (id, key, left) in [("edit.tool", "F8", "F5, F6, F7, F9, Cmd+6, Cmd+7"), ("edit.mode", "`", "F1, F2, F3, F4, Alt+1, Alt+2, Alt+3, Alt+4")] {
         let mut app = demo();
         let mut run = |p: serde_json::Value| app.run("ui.shortcut", p).unwrap();
         let default = run(json!({"command": id}))["shortcut"].clone();

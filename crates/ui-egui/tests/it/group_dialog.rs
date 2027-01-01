@@ -429,6 +429,8 @@ fn tab_to_a_clipped_attribute_scrolls_it_into_view() {
         .query_all_by_role(Role::CheckBox)
         .filter_map(|n| n.accesskit_node().label().map(|l| (l, n.rect())))
         .filter(|(l, _)| !l.starts_with("Show "))
+        // (the switches above the boxes are higher than these)
+        .filter(|(l, _)| !l.ends_with(" group") && l != OWN_TRACK)
         .collect();
     let whole = boxes.iter().map(|b| b.1.height()).fold(0.0_f32, f32::max);
     let (label, start) = boxes.into_iter().max_by(|a, b| a.1.top().total_cmp(&b.1.top())).expect("the form's check boxes");
@@ -461,7 +463,7 @@ fn tab_to_a_clipped_attribute_scrolls_it_into_view() {
     let at = h.get_by_role_and_label(Role::Button, "Save preset").rect();
     let _ = std::fs::remove_dir_all(&dir);
     assert!(save_focused(&h), "Tab reaches Save preset");
-    assert!(at.top() >= 0.0 && at.bottom() <= ok_top && at.height() >= ok.height() - 0.5, "Save preset scrolled into view: {at:?}, OK at {ok_top}");
+    assert!(at.top() >= 0.0 && at.bottom() <= ok_top && at.height() >= 25.5, "Save preset scrolled into view: {at:?}, OK at {ok_top}");
 }
 
 /// A group saved with insert or send controls linked, which the dialog no longer shows, has them taken off by OK.

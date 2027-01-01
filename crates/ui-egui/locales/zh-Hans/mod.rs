@@ -827,7 +827,6 @@ pub(super) fn translate(source: &str) -> Option<&'static str> {
         "QuickPunch" => "快速穿插",
         "Quit" => "退出",
         "REL GRID" => "相对网格",
-        "Rating" => "评分",
         "Real-Time Properties" => "实时属性",
         "Recall" => "调取",
         "Recall Memory Location" => "调取记忆位置",

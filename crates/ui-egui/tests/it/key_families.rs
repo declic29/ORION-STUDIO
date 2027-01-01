@@ -23,7 +23,7 @@ fn rig(os: OperatingSystem) -> (egui::Context, SoundApp) {
 }
 
 #[test]
-fn cmd_alt_brackets_zoom_waveforms_and_cmd_alt_digits_rate_clips() {
+fn cmd_alt_brackets_zoom_waveforms() {
     for (os, cmd) in OSES {
         let (ctx, mut app) = rig(os);
         let cmd_alt = Modifiers { alt: true, ..cmd };
@@ -31,12 +31,6 @@ fn cmd_alt_brackets_zoom_waveforms_and_cmd_alt_digits_rate_clips() {
         press(&ctx, &mut app, Key::CloseBracket, cmd_alt);
         press(&ctx, &mut app, Key::OpenBracket, cmd_alt);
         assert_eq!(app.engine.session().edit.zoom.waveform_zoom, 2.0, "{os:?}");
-        let kick = app.engine.session().track_by_name("Kick").unwrap().clips()[0].id;
-        app.engine.execute("edit.select", &json!({"clips": [kick.0]})).unwrap();
-        press(&ctx, &mut app, Key::Num4, cmd_alt);
-        assert_eq!(app.engine.session().find_clip(kick).unwrap().1.rating, 4, "{os:?}");
-        press(&ctx, &mut app, Key::Num9, cmd_alt);
-        assert_eq!(app.engine.session().find_clip(kick).unwrap().1.rating, 4, "{os:?}: 9 is outside 0-5");
     }
 }
 

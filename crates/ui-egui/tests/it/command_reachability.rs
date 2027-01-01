@@ -96,7 +96,7 @@ fn every_command_has_a_ui_path() {
 fn playback_engine_menu_opens_the_window_instead_of_running_the_command() {
     let extra = menus::ui_aliases();
     assert_eq!(catalog::implemented_by("Setup > Playback Engine...", &extra).as_deref(), Some("window.playback_engine"));
-    assert_eq!(catalog::implemented_by("Setup > Hardware...", &extra).as_deref(), Some("window.playback_engine"));
+    assert_eq!(catalog::implemented_by("Setup > Hardware...", &extra).as_deref(), Some("window.hardware"));
 }
 
 /// Each ruler has a menu item of its own that shows it and hides it again.
