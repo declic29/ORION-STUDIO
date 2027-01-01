@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub mod adm;
 mod bundle;
+pub mod film;
 mod import;
 #[cfg(any(unix, windows))]
 pub mod managed;
@@ -864,7 +865,7 @@ pub(crate) fn rename_path(from: impl AsRef<Path>, to: impl AsRef<Path>) -> Resul
 /// the picture (the movie is referenced by `path`, never copied) plus its audio on a new audio
 /// track when it has a usable audio stream. Fails only when the file has neither a readable picture
 /// nor audio.
-pub(crate) fn place_movie(e: &mut Engine, path: &str, movie: PreparedMovie, at: Samples) -> Result<Value> {
+pub(crate) fn place_movie(e: &mut Engine, path: &str, movie: PreparedMovie, at: Samples, on: Option<TrackId>) -> Result<Value> {
     let stem = Path::new(path).file_stem().and_then(OsStr::to_str).unwrap_or("Video").to_string();
     // Nothing is placed for a file with neither picture nor audio.
     if let (Err(verr), Err(aerr)) = (&movie.picture, &movie.audio) {
@@ -901,9 +902,9 @@ pub(crate) fn place_movie(e: &mut Engine, path: &str, movie: PreparedMovie, at: 
         codec: info.codec.clone(),
         offline: None,
     });
-    // Reuse the first Video track when the new clip does not overlap its clips; else add one at the top.
+    // The track asked for, or the first Video track, when the new clip does not overlap its clips; else add one at the top.
     let range = Range::new(at, at.saturating_add(len));
-    let track = match s.tracks.iter().find(|t| t.kind == TrackKind::Video) {
+    let track = match s.tracks.iter().find(|t| t.kind == TrackKind::Video && on.is_none_or(|on| t.id == on)) {
         Some(t) if !t.clips().iter().any(|c| c.range().overlaps(&range)) => t.id,
         _ => {
             let id = s.add_track(TrackKind::Video, ChannelFormat::Mono, Some(&stem));
@@ -2823,6 +2824,9 @@ pub fn written_file(command: &str, path: &str) -> PathBuf {
         "mix.kit_save" => preset_file(path, "dmkit"),
         "mix.guitar_save" => preset_file(path, crate::cmd::guitar::EXTENSION),
         "file.export_adm" if !Path::new(path).extension().is_some_and(|x| x.eq_ignore_ascii_case("wav")) => PathBuf::from(format!("{path}.wav")),
+        "file.export_film" if !Path::new(path).extension().is_some_and(|x| ["mp4", "mov", "m4v"].iter().any(|e| x.eq_ignore_ascii_case(e))) => {
+            PathBuf::from(format!("{path}.mp4"))
+        }
         c if c.starts_with("session.") || c == "file.export_selected_tracks_as_session" => session_file(path),
         _ => PathBuf::from(path),
     }
@@ -2840,6 +2844,7 @@ pub fn replaces(e: &Engine, command: &str, file: &Path) -> bool {
         "file.export_session_text"
         | "file.export_midi"
         | "file.export_adm"
+        | "file.export_film"
         | "file.export_aaf"
         | "file.export_sibelius"
         | "file.send_to_sibelius"

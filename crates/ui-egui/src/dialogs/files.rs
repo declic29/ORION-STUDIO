@@ -201,6 +201,7 @@ pub(super) fn path_dialog(id: &str, home: &str, name: &str) -> Option<Dialog> {
     let ext = match id {
         "file.export_midi" => ".mid",
         "file.export_adm" => ".wav",
+        "file.export_film" => ".mp4",
         "file.export_sibelius" => ".musicxml",
         "file.print_score" => ".pdf",
         "file.export_clip_groups" => ".scgrp",

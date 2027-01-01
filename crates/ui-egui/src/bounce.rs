@@ -8,7 +8,7 @@ use serde_json::Value;
 /// Starts the bounce `file.bounce_mix` runs for `params`; [`step`] renders it. False when something
 /// else has to finish first, so the Bounce dialog can stay open with its settings.
 pub fn start(app: &mut SoundApp, params: &Value) -> bool {
-    if app.bounce.is_some() || app.relay.bounce.is_some() {
+    if app.bounce.is_some() || app.relay.bounce.is_some() || app.film.is_some() {
         app.ui.say(crate::localization::text("A bounce is already running").into());
         return false;
     }
@@ -48,7 +48,7 @@ pub fn start(app: &mut SoundApp, params: &Value) -> bool {
 
 /// Starts `file.export_adm` for `params` behind a progress window.
 pub(crate) fn start_adm(app: &mut SoundApp, params: &Value) -> Result<Value, String> {
-    if app.bounce.is_some() || app.relay.bounce.is_some() || app.adm.is_some() {
+    if app.bounce.is_some() || app.relay.bounce.is_some() || app.adm.is_some() || app.film.is_some() {
         return Err("a bounce is already running".into());
     }
     if app.engine.transport.recording {
@@ -229,7 +229,7 @@ pub(crate) fn publication_command(app: &mut SoundApp, id: &str) -> Option<Result
 }
 
 /// The status line about plugins (each with its track) that dropped out of a bounce or a Commit.
-fn failed_plugins(failed: &[(&str, &str)]) -> Option<String> {
+pub(crate) fn failed_plugins(failed: &[(&str, &str)]) -> Option<String> {
     match failed {
         [] => None,
         [(name, track)] => Some(crate::localized_format!(
@@ -250,7 +250,7 @@ fn failed_plugins(failed: &[(&str, &str)]) -> Option<String> {
 }
 
 /// The status line about audio (each with its track) that a bounce was rendered without.
-fn missing_audio(missing: &[(&str, &str)]) -> Option<String> {
+pub(crate) fn missing_audio(missing: &[(&str, &str)]) -> Option<String> {
     match missing {
         [] => None,
         [(name, track)] => Some(crate::localized_format!(
@@ -305,14 +305,14 @@ pub fn refuses_session_switch(app: &mut SoundApp) -> bool {
 
 /// Whether to render another block in this call: for 30 ms.
 #[cfg(not(target_arch = "wasm32"))]
-fn slice() -> impl FnMut() -> bool {
+pub(crate) fn slice() -> impl FnMut() -> bool {
     let until = std::time::Instant::now() + std::time::Duration::from_millis(30);
     move || std::time::Instant::now() < until
 }
 
 /// The browser has no `Instant` (it panics there), so a call renders 32 blocks.
 #[cfg(target_arch = "wasm32")]
-fn slice() -> impl FnMut() -> bool {
+pub(crate) fn slice() -> impl FnMut() -> bool {
     let mut blocks = 32;
     move || {
         blocks -= 1;
@@ -323,6 +323,7 @@ fn slice() -> impl FnMut() -> bool {
 /// Shows how far the running bounce got, with Cancel (or Esc).
 pub fn show(app: &mut SoundApp, ctx: &egui::Context) {
     show_adm(app, ctx);
+    crate::film::show(app, ctx);
     if let Some(live) = &mut app.relay.bounce {
         let mut cancel = crate::framework::escape_pressed(ctx);
         egui::Modal::new(egui::Id::unique("bounce_progress")).show(ctx, |ui| {

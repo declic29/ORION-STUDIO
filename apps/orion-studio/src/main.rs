@@ -331,6 +331,7 @@ fn save_filter(purpose: &str) -> Option<(&'static str, &'static [&'static str])>
         "file.bounce_mix" => Some(("Audio", craft_audio::ENCODE_EXTENSIONS)),
         "file.export_aaf" => Some(("AAF/OMF", &["aaf", "omf"])),
         "file.export_adm" => Some(("Audio", &["wav"])),
+        "file.export_film" => Some(("Video", &["mp4", "mov"])),
         "file.export_sibelius" => Some(("MusicXML", &["musicxml"])),
         "file.print_score" => Some(("PDF", &["pdf"])),
         "file.export_session_text" => Some(("Text", &["txt"])),

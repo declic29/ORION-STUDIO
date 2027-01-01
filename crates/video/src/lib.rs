@@ -22,12 +22,14 @@
 #![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 
 pub mod convert;
+mod film;
 mod movie;
 pub mod synth;
 
 pub use craft_media::{bitstream, isobmff};
 pub use craft_video::{h264::decode as h264, prores};
 
+pub use film::{Cut, Film, Sound};
 pub use isobmff::ByteSource;
 pub use movie::{Frame, Movie, MovieInfo, SharedSource, fit_size};
 
@@ -42,6 +44,8 @@ pub enum VideoError {
     Unsupported(String),
     #[error("could not decode the picture: {0}")]
     Decode(String),
+    #[error("could not write the film: {0}")]
+    Write(String),
     #[error("no picture at that time")]
     OutOfRange,
 }

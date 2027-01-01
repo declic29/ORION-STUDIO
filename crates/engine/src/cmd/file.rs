@@ -145,16 +145,20 @@ pub fn specs() -> Vec<CommandSpec> {
             "Video...",
             ["File", "Import"],
             Some("Cmd+Ctrl+I"),
-            "{path, at?} — adds a Video track clip for the movie's picture (H.264, H.265, VP9, AV1, ProRes, Motion JPEG) and imports its audio onto a new track",
+            "{path, at?, track?: a Video track (default: the first)} — adds a Video track clip for the movie's picture (H.264, H.265, VP9, AV1, ProRes, Motion JPEG) and imports its audio onto a new track",
             always,
             |e, p| {
                 let path = str_param(p, "path").ok_or_else(|| bad("file.import_video", "`path` required"))?.to_string();
                 let at = position_param(e, "file.import_video", p, "at")?.unwrap_or(0).max(0);
+                let on = track_param(e, "file.import_video", p, "track")?;
+                if on.is_some_and(|t| e.session().track(t).is_none_or(|t| t.kind != TrackKind::Video)) {
+                    return Err(bad("file.import_video", "`track` isn't a Video track"));
+                }
                 // When the app's import queue handed a movie over (`Engine::offer_movie`), this only places it. A
                 // direct call reads the file. The path is checked the same way either way.
                 crate::file_access::check_read(std::path::Path::new(&path)).map_err(crate::EngineError::Io)?;
                 match e.take_movie(std::path::Path::new(&path)) {
-                    crate::OfferedMovie::Ready(movie) => crate::io::place_movie(e, &path, *movie, at),
+                    crate::OfferedMovie::Ready(movie) => crate::io::place_movie(e, &path, *movie, at, on),
                     // The queue runs this on the UI thread, where reading the file would hold the window up. It
                     // reads the file again on its worker.
                     crate::OfferedMovie::Stale => Err(crate::EngineError::Io(format!("{path}: the file changed while it was being imported"))),
@@ -162,7 +166,7 @@ pub fn specs() -> Vec<CommandSpec> {
                         // As in `decode_for`: a session never saved has no folder here to convert a long soundtrack into.
                         let large = crate::io::LargeImport::for_session(e, None);
                         let movie = crate::io::prepare_movie(&path, e.session().sample_rate.hz(), large.as_ref())?;
-                        crate::io::place_movie(e, &path, movie, at)
+                        crate::io::place_movie(e, &path, movie, at, on)
                     }
                 }
             }
@@ -181,6 +185,9 @@ pub fn specs() -> Vec<CommandSpec> {
         }),
         cmd!(noundo "file.export_adm", "ADM Broadcast Wave...", ["File", "Export"], None, "{path, start?, end?, replace?: false} — the mix as a bed with the Object tracks beside it, each with its position (24-bit WAV with ADM metadata; BW64 past 4 GB) → bed_channels, objects, in_bed: Object tracks wider than stereo, which are in the bed", always, |e, p| {
             Ok(json!(adm_job(e, p)?.run()?))
+        }),
+        cmd!(noundo "file.export_film", "Film with the Mix...", ["File", "Export"], None, "{path, start?, end?, replace?: false} — the Video tracks' pictures with the mix as their sound: .mp4 (AAC sound) or .mov (24-bit sound), from the first picture to the last unless `start` and `end` are given. A single whole film is copied without loss (`copied`); cuts, gaps and several films are coded again as H.264", always, |e, p| {
+            Ok(json!(film_job(e, p)?.run()?))
         }),
         cmd!(noundo "file.export_midi", "MIDI...", ["File", "Export"], None, "{path, tracks?, replace?: false}", always, |e, p| {
             let path = str_param(p, "path").ok_or_else(|| bad("file.export_midi", "`path` required"))?.to_string();
@@ -966,6 +973,20 @@ pub fn adm_job(e: &Engine, p: &Value) -> Result<crate::io::adm::AdmExport> {
     let path = str_param(p, "path").ok_or_else(|| bad(id, "`path` required"))?;
     let path = std::path::absolute(crate::io::written_file(id, path)).map_err(|err| EngineError::Io(err.to_string()))?;
     crate::io::adm::AdmExport::new(e, &path, bounce_range(e, id, p)?, bool_or(p, "replace", false))
+}
+
+/// The export `file.export_film` does for `p`, to be run a step at a time.
+pub fn film_job(e: &Engine, p: &Value) -> Result<crate::io::film::FilmExport> {
+    let id = "file.export_film";
+    let path = str_param(p, "path").ok_or_else(|| bad(id, "`path` required"))?;
+    let path = std::path::absolute(crate::io::written_file(id, path)).map_err(|err| EngineError::Io(err.to_string()))?;
+    let given = ["start", "end", "length"].iter().any(|key| p.get(key).is_some_and(|v| !v.is_null()));
+    let range = if given {
+        range_param(e, id, p)?
+    } else {
+        crate::io::film::film_range(e.session()).ok_or_else(|| bad(id, "there is no picture there: import a film on a Video track first"))?
+    };
+    crate::io::film::FilmExport::new(e, &path, range, bool_or(p, "replace", false))
 }
 
 pub fn bounce_job(e: &Engine, p: &Value) -> Result<crate::io::Bounce> {

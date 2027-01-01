@@ -590,6 +590,19 @@ impl Movie {
         }
     }
 
+    /// The pictures' track, when the movie is an MP4 or a MOV.
+    pub(crate) fn mp4_track(&self) -> Option<&isobmff::Track> {
+        match &self.index {
+            MovieIndex::Mp4(file) => file.tracks.get(self.track),
+            MovieIndex::Matroska(_) => None,
+        }
+    }
+
+    /// A picture as it is coded.
+    pub(crate) fn sample(&self, sample: usize) -> Result<Vec<u8>> {
+        self.read(sample)
+    }
+
     pub fn info(&self) -> &MovieInfo {
         &self.info
     }

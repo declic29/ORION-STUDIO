@@ -871,6 +871,7 @@ pub(crate) fn track_context_menu_among(app: &mut SoundApp, ui: &mut Ui, id: Trac
         ("Group...", "track.group"),
     ];
     let selection: Vec<u64> = if selected.contains(&id) { selected.iter().map(|track| track.0).collect() } else { vec![id.0] };
+    crate::film::track_menu(app, ui, id);
     for (label, cmd) in items {
         let label = if cmd == "track.make_inactive" {
             crate::menus::track_activation_label(app.engine.session(), selection.iter().copied().map(TrackId))

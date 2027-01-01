@@ -193,6 +193,7 @@ fn lane_menu_and_drops(app: &mut SoundApp, ui: &mut Ui, track: &Track, lane: Rec
     if track.kind == orion_model::TrackKind::Instrument {
         crate::sampler_window::drop_target(app, ui.ctx(), ui.layer_id(), lane, track.id);
     }
+    crate::film::invite(app, ui, track, lane);
     resp
 }
 

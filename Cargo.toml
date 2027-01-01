@@ -78,12 +78,12 @@ craft-docpath = { version = "0.1.0", git = "https://github.com/storytold/craft-l
 craft-media-catalog = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "abe14c9628064da59e386335f6ae2a4ecc97b016" }
 craft-media = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "abe14c9628064da59e386335f6ae2a4ecc97b016" }
 # H.264 and ProRes codecs shared with the other Craft apps.
-craft-video = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "abe14c9628064da59e386335f6ae2a4ecc97b016", default-features = false, features = ["h264-decode", "hevc-decode", "vp9-decode", "av1-decode", "prores", "mjpeg"] }
+craft-video = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "abe14c9628064da59e386335f6ae2a4ecc97b016", default-features = false, features = ["h264-decode", "h264-encode", "hevc-decode", "vp9-decode", "av1-decode", "prores", "mjpeg"] }
 # Audio file formats, codecs and waveform overviews, shared with the other craft apps. It shares
 # types with craft-media, so both stay on one rev.
 # Standard MIDI Files and the note/controller model, shared with the other craft apps.
 craft-midi = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "abe14c9628064da59e386335f6ae2a4ecc97b016", features = ["serde"] }
-craft-audio = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "abe14c9628064da59e386335f6ae2a4ecc97b016", features = ["decode", "lossless-encode", "peaks", "serde"] }
+craft-audio = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "abe14c9628064da59e386335f6ae2a4ecc97b016", features = ["decode", "lossless-encode", "aac-encode", "peaks", "serde"] }
 # Pan laws and the surround panner, shared with the other craft apps.
 craft-audio-dsp = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "abe14c9628064da59e386335f6ae2a4ecc97b016" }
 # Crash-safe file replacement, shared with the other craft apps.

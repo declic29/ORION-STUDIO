@@ -247,6 +247,7 @@ impl SoundApp {
             correction: None,
             video_drops: Default::default(),
             adm: None,
+            film: None,
             #[cfg(not(target_arch = "wasm32"))]
             aaf_export: Default::default(),
             machine: Default::default(),
@@ -470,6 +471,7 @@ impl SoundApp {
         if ctx.current_pass_index() == 0 {
             bounce::step(self, ctx);
             bounce::step_adm(self, ctx);
+            crate::film::step(self, ctx);
             self.follow_relay(ctx);
             self.follow_audio_advice(ctx);
             #[cfg(not(target_arch = "wasm32"))]

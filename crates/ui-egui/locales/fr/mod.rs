@@ -2733,6 +2733,14 @@ pub(super) fn translate(source: &str) -> Option<&'static str> {
         "Shade" => "Nuance",
         "Hue" => "Teinte",
         "Saturation (%)" => "Saturation (%)",
+        "Film with the Mix..." => "Film avec le mix…",
+        "Import a Film…" => "Importer un film…",
+        "Import a film on {track}" => "Importer un film sur {track}",
+        "Export the Film with the Mix…" => "Exporter le film avec le mix…",
+        "Exported {name}: the film's own pictures, with the mix" => "{name} exporté : images d'origine, avec le mix",
+        "Exported {name}: the edited film, with the mix" => "{name} exporté : film monté, avec le mix",
+        "Exporting {name}" => "Exportation de {name}",
+        "Export cancelled" => "Exportation annulée",
         "A bounce is already running" => "Un bounce est déjà en cours",
         "a clip on the timeline, which is removed too." => "un clip de la timeline, qui est aussi retiré.",
         "About" => "À propos",
@@ -5982,6 +5990,9 @@ macro_rules! error_templates {
 }
 
 error_templates! {
+    "there is no picture there: import a film on a Video track first" => "aucune image ici : importez d'abord un film sur une piste vidéo",
+    "a film is missing from the session" => "un film manque dans la session",
+    "could not write the film: {why}" => "le film n'a pas pu être écrit : {why}",
     "{name} pictures can't be shown" => "les images {name} ne peuvent pas être affichées",
     "{name} pictures can't be shown ({why})" => "les images {name} ne peuvent pas être affichées ({why})",
     "this MIDI input isn't there" => "cette entrée MIDI est absente",

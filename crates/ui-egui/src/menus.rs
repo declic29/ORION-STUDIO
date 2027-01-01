@@ -363,6 +363,7 @@ pub fn tree() -> Vec<MenuNode> {
         insert_path(&mut roots, line);
     }
     insert_path(&mut roots, "Window > Reset Panel Layout");
+    insert_path(&mut roots, "File > Export > Film with the Mix...");
     insert_path(&mut roots, "File > Export > ADM Broadcast Wave...");
     for level in LISTEN_LEVELS {
         insert_path(&mut roots, level);
@@ -2167,6 +2168,7 @@ mod tests {
             "Options > MIDI Live Mode",
             "Setup > Disk Allocation...",
             "File > Export > ADM Broadcast Wave...",
+            "File > Export > Film with the Mix...",
             "View > Transport > Synchronization",
             "View > Automation > Trim Playlist",
             "View > Automation > Composite Playlist",

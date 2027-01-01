@@ -6,7 +6,7 @@ use orion_model::TrackId;
 use serde_json::{Map, Value, json};
 
 pub(crate) fn is_detached(id: &str) -> bool {
-    matches!(id, "file.bounce_mix" | "file.export_adm" | BOUNCE_STEMS_ID | "session.save_copy")
+    matches!(id, "file.bounce_mix" | "file.export_adm" | "file.export_film" | BOUNCE_STEMS_ID | "session.save_copy")
 }
 
 pub(crate) struct PendingEdit {

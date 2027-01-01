@@ -121,7 +121,7 @@ pub(crate) use clap::leave_out_system_plugin_folders;
 pub use clip::elastic_ratio;
 pub use clip_more::is_looped;
 pub use event_more::{BEAT_ANALYSIS_MAX_MINUTES, MIDI_OFFSET_SECONDS, identify_start_tick};
-pub use file::{adm_job, bounce_job};
+pub use file::{adm_job, bounce_job, film_job};
 pub use group_track::{can_have_group_track, group_track};
 pub(crate) use impulse_library::Run as ImpulseRun;
 pub use insert_sections::{INSERT_SECTIONS, InsertSection, SECTION_SLOTS};
