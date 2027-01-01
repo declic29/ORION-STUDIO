@@ -1276,7 +1276,7 @@ pub struct SoundApp {
     pub(crate) aaf_export: aaf_export::AafExport,
     /// The ADM file being exported.
     pub(crate) adm: Option<orion_engine::io::adm::AdmExport>,
-    pub(crate) film: Option<orion_engine::io::film::FilmExport>,
+    pub(crate) film: Option<Box<orion_engine::io::film::FilmExport>>,
     /// Timecode being followed, and the MIDI beat clock being sent.
     pub(crate) sync: app::Sync,
     /// The notes ARA plugins find in their track's clips, while View › Clip › ARA Note Overlay is on.

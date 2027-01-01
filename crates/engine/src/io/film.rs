@@ -129,12 +129,7 @@ impl FilmExport {
         } else {
             let options = EncodeOptions::new(EncodeFormat::Aac).with_bitrate(AAC_RATE * count);
             let encoder = PacketEncoder::new(CodecId::Aac, &options, hz, u16::try_from(channels).unwrap_or(2)).map_err(|err| bad(err.to_string()))?;
-            let sound = Sound::Aac {
-                config: encoder.codec_params().extradata.to_vec(),
-                channels: count,
-                hz,
-                priming: encoder.priming(),
-            };
+            let sound = Sound::Aac { config: encoder.codec_params().extradata.to_vec(), channels: count, hz, priming: encoder.priming() };
             (Some(encoder), sound)
         };
         let out = Out::create(path).map_err(|err| EngineError::Io(format!("{}: {err}", path.display())))?;
@@ -280,7 +275,7 @@ mod tests {
     fn the_film_of_a_video_track_gets_the_mix() {
         let dir = tempfile::tempdir().unwrap();
         let file = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
-        std::fs::write(file("film.mp4"), orion_video::synth::h264_mp4(30, 10).unwrap()).unwrap();
+        crate::io::write_file(&file("film.mp4"), &orion_video::synth::h264_mp4(30, 10).unwrap()).unwrap();
         let mut e = crate::demo::demo_engine();
         assert!(e.execute("file.export_film", &json!({"path": file("none.mp4")})).unwrap_err().to_string().contains("no picture"));
         // On the Video track asked for, though another comes first.
@@ -307,6 +302,9 @@ mod tests {
             let loud: f32 = b.iter().map(|b| b * b).sum();
             assert!(loud > 1.0 && apart < loud * most, "{name}: {apart} of {loud}");
         }
+        // The mix alone, packed the same way.
+        e.execute("file.bounce_mix", &json!({"path": file("mix.m4a"), "start": 48_000, "end": 96_000})).unwrap();
+        assert!(crate::io::decode_import(&file("mix.m4a"), 48_000).unwrap().audio.buffer.channels[0].len() >= 48_000);
         assert!(e.execute("file.export_film", &json!({"path": file("out.mp4")})).is_err(), "not over a file there is");
         // A wait before the film: black, and coded again.
         let done = e.execute("file.export_film", &json!({"path": file("black"), "start": 24_000, "end": 72_000})).unwrap();

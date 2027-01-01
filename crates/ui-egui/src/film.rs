@@ -62,7 +62,7 @@ pub(crate) fn start(app: &mut SoundApp, params: &Value) -> Result<Value, String>
         return Err("finish recording before bouncing".into());
     }
     app.take_editor_edits_for_export();
-    app.film = Some(orion_engine::cmd::film_job(&app.export_engine(), params).map_err(|e| e.to_string())?);
+    app.film = Some(Box::new(orion_engine::cmd::film_job(&app.export_engine(), params).map_err(|e| e.to_string())?));
     Ok(json!({"started": true}))
 }
 
