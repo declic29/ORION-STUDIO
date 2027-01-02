@@ -5308,7 +5308,7 @@ dependencies = [
  "orion-guests",
  "orion-guitar",
  "orion-space-verb",
- "orion-valvra",
+ "orion-vintage-preamp",
  "proptest",
  "rustfft",
  "serde",
@@ -5560,13 +5560,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "orion-valvra"
-version = "0.21.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
 name = "orion-video"
 version = "0.21.0"
 dependencies = [
@@ -5575,6 +5568,13 @@ dependencies = [
  "proptest",
  "serde",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "orion-vintage-preamp"
+version = "0.21.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

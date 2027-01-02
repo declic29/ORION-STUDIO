@@ -27,7 +27,7 @@ orion-vst3-host = { path = "crates/vst3-host" }
 orion-au-host = { path = "crates/au-host" }
 orion-engrave = { path = "crates/engrave" }
 orion-guitar = { path = "crates/guitar" }
-orion-valvra = { path = "crates/valvra" }
+orion-vintage-preamp = { path = "crates/vintage-preamp" }
 orion-guests = { path = "crates/guests" }
 orion-space-verb = { path = "crates/space-verb" }
 orion-transcribe = { path = "crates/transcribe" }

@@ -13,7 +13,7 @@ type Whole = fn(&mut SoundApp, &mut egui::Ui, TrackId, usize, &orion_model::Inse
 
 /// Its size and what draws it, for the effects that have one like that.
 fn whole(info: &orion_dsp::PluginInfo) -> Option<(egui::Vec2, Whole)> {
-    use super::{guests, space_verb, valvra};
+    use super::{guests, space_verb};
     use orion_dsp::PluginView;
     Some(match info.view()? {
         PluginView::SpaceVerb => (space_verb::SIZE, space_verb::show),
@@ -22,7 +22,7 @@ fn whole(info: &orion_dsp::PluginInfo) -> Option<(egui::Vec2, Whole)> {
         PluginView::Mastering => (guests::mastering::SIZE, guests::mastering::show),
         PluginView::Skunk => (guests::skunk::SIZE, guests::skunk::show),
         PluginView::Headphones => (guests::headphones::SIZE, guests::headphones::show),
-        PluginView::Valvra => (valvra::SIZE, valvra::show),
+        PluginView::VintagePreamp => (guests::vintage_preamp::SIZE, guests::vintage_preamp::show),
         _ => return None,
     })
 }
@@ -401,7 +401,11 @@ pub(super) fn plugin_windows(app: &mut SoundApp, ctx: &egui::Context) {
                 // Bypass and presets act on insert slots.
                 if !instrument {
                     let shown = if ins.preset == "<factory default>" { crate::localization::text(&ins.preset) } else { ins.preset.as_str() };
-                    ui.label(egui::RichText::new(shown).color(Tokens::current().text_dim));
+                    // The preamp has the name of its own presets on its face.
+                    let own = ins.plugin == orion_dsp::plugins::vintage_preamp::ID && super::guests::vintage_preamp::names(&ins.preset);
+                    if !own {
+                        ui.label(egui::RichText::new(shown).color(Tokens::current().text_dim));
+                    }
                     let label = crate::localization::text(if ins.bypass { "BYPASSED" } else { "Bypass" });
                     let bypass = ui.button(label);
                     bypass.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), ins.bypass, label));

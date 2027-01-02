@@ -448,9 +448,10 @@ Transcription: crates/transcribe/assets/tokens.txt is the multilingual vocabular
 (https://github.com/k2-fsa/sherpa-onnx, Apache License 2.0). The networks themselves are downloaded by the user.
 
 --------------------------------------------------------------------------------
-Valvra (crates/valvra/cpp/dsp)
-https://github.com/hwangtab/valvra, revision 10bdcb6db0d0cb8f5dd243dbedce74ea73e61393
-GNU General Public License, version 3: crates/valvra/LICENSE. An app built with it is passed on under that licence.
+ORION Vintage Preamp (crates/vintage-preamp/cpp/dsp, assets/vintage-preamp)
+https://github.com/declic29/Nova-Astria-AMP-Modeler, revision 818f94505c21903fadfb397c937fac6cdb8d2f3e
+GNU Affero General Public License, version 3: crates/vintage-preamp/LICENSE. An app built with it is passed on under that
+licence.
 
 --------------------------------------------------------------------------------
 Space Verb (crates/space-verb)

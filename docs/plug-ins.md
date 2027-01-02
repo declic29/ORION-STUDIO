@@ -17,8 +17,10 @@ Plugins, in the insert and instrument menus and in the plug-in panels. They are 
   (<https://github.com/webprofusion/soundshed-guitar>) are compiled from `crates/guitar` (AGPL-3.0; see that crate's README
   for what this means for a copy of the app that is passed on). Its window is this app's own, and nothing of Soundshed's
   online services is in it. Its name and logo aren't ours to use, so the rig has another name.
-- **Valvra**, the preamp of each mixer strip, is built in: its models are compiled from `crates/valvra` (GPL-3.0; see that
-  crate's README for what this means for a copy of the app that is passed on).
+- **ORION Vintage Preamp** (<https://github.com/declic29/Nova-Astria-AMP-Modeler>), the preamp of each mixer strip, is built
+  in: its engine is compiled from `crates/vintage-preamp` (AGPL-3.0; see that crate's README), and its window is drawn by the
+  app over the plug-in's own pictures (`assets/vintage-preamp`). A session made with the preamp there was before, Valvra,
+  opens with this one in its place, on or off as it was, at its starting settings.
 - **They are changed for Orion-Studio** by `packaging/plug-ins/orion.py`: Orion-Studio's logo and a name without "Open" in
   their windows, and no check for updates. Their sound, ids, presets folders and authors stay. To build them: clone the
   seventeen projects in one folder, run the script, and build each with

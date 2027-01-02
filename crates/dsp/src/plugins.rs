@@ -23,11 +23,12 @@ pub mod space_verb;
 pub mod strip;
 pub mod synth;
 pub mod utility;
-pub mod valvra;
+pub mod vintage_preamp;
 
 /// The built-in plugins of other authors that take long to make, so that is not done on the audio thread, and whose
 /// windows find them by their place.
-pub const GUESTS: &[&str] = &[space_verb::ID, guests::tube_channel::ID, guests::voice::ID, guests::mastering::ID, guests::skunk::ID, headphones::ID];
+pub const GUESTS: &[&str] =
+    &[space_verb::ID, guests::tube_channel::ID, guests::voice::ID, guests::mastering::ID, guests::skunk::ID, headphones::ID, vintage_preamp::ID];
 
 use crate::view::PluginView;
 use crate::{Plugin, PluginInfo};
@@ -59,7 +60,7 @@ pub(crate) static REGISTRY: &[&PluginInfo] = &[
     &modulation::RING_INFO,
     &freq_shifter::FREQ_SHIFTER_INFO,
     &console::INFO,
-    &valvra::INFO,
+    &vintage_preamp::INFO,
     &guitar::INFO,
     &harmonic::SAT_INFO,
     &harmonic::LOFI_INFO,
@@ -104,7 +105,7 @@ pub(crate) fn instantiate(id: &str) -> Option<Box<dyn Plugin>> {
         "ring_mod" => Box::new(modulation::RingMod::new()),
         "freq_shifter" => Box::new(freq_shifter::FreqShifter::new()),
         "console_color" => Box::new(console::ConsoleColor::new()),
-        "valvra" => Box::new(valvra::Valvra::new()),
+        vintage_preamp::ID => Box::new(vintage_preamp::VintagePreamp::new()),
         guitar::ID => Box::new(guitar::Guitar::new()),
         "saturator" => Box::new(harmonic::Saturator::new()),
         "lofi" => Box::new(harmonic::LoFi::new()),
@@ -135,7 +136,7 @@ pub(crate) fn view(id: &str) -> Option<PluginView> {
         "cleanq" => PluginView::CleanQ,
         "relay" => PluginView::Relay,
         "daft_mug" => PluginView::DaftMug,
-        "valvra" => PluginView::Valvra,
+        vintage_preamp::ID => PluginView::VintagePreamp,
         guitar::ID => PluginView::Guitar,
         space_verb::ID => PluginView::SpaceVerb,
         guests::tube_channel::ID => PluginView::TubeChannel,

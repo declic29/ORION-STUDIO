@@ -7,9 +7,10 @@ pub(super) mod headphones;
 pub(super) mod mastering;
 pub(super) mod skunk;
 pub(super) mod tube;
+pub(super) mod vintage_preamp;
 pub(super) mod voice;
 
-use super::valvra::{dress, face, turned, within};
+use super::chassis::{dress, face, turned, within};
 use crate::SoundApp;
 use crate::localization::text as tr;
 use crate::theme::{bold, regular};

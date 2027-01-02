@@ -65,18 +65,18 @@ fn every_track_with_a_sound_has_a_switch_and_no_value_in_db() {
 }
 
 #[test]
-fn a_click_opens_valvra_on_that_track_without_turning_it_on() {
+fn a_click_opens_it_on_that_track_without_turning_it_on() {
     let mut h = harness(MainWindow::Mix);
     click(&mut h, "Preamp, preamp settings of Voice", Modifiers::NONE);
     let voice = h.state().engine.session().tracks.iter().find(|t| t.name == "Voice").unwrap().id;
     assert_eq!(h.state().ui.plugin_windows, [(voice, PREAMP_SLOT)]);
     assert_eq!(all(&h)[3], Some(false));
     h.run_steps(4);
-    // Its circuits, and a knob of it.
-    click(&mut h, "Culture Vulture", Modifiers::NONE);
-    let mode = |h: &Harness<'_, SoundApp>| of(h.state().engine.session().track(voice).unwrap()).unwrap().params["mode"];
-    assert_eq!(mode(&h), 2.0);
-    let at = h.get_by_role_and_label(Role::Slider, "Realism").rect().center();
+    let now = |h: &Harness<'_, SoundApp>, id: &str| of(h.state().engine.session().track(voice).unwrap()).unwrap().params[id];
+    click(&mut h, "Model", Modifiers::NONE);
+    assert_eq!(now(&h, "model"), 1.0);
+    assert!(h.query_by_role_and_label(Role::Button, "ASTRIA, preamp settings of Voice").is_some(), "the strip names it");
+    let at = h.get_by_role_and_label(Role::Slider, "Preamp Drive").rect().center();
     h.hover_at(at);
     h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
     h.run_steps(1);
@@ -86,11 +86,57 @@ fn a_click_opens_valvra_on_that_track_without_turning_it_on() {
     }
     h.event(Event::PointerButton { pos: at - vec2(0.0, 40.0), button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
     h.run_steps(2);
-    let of_voice = |h: &Harness<'_, SoundApp>| of(h.state().engine.session().track(voice).unwrap()).unwrap().params["realism"];
-    assert!(of_voice(&h) > 0.5, "{}", of_voice(&h));
+    assert!(now(&h, "drive") > 4.0, "{}", now(&h, "drive"));
     // The whole turn is one step.
     h.state_mut().run("edit.undo", json!({})).unwrap();
-    assert!(of_voice(&h) < 0.4);
+    assert_eq!(now(&h, "drive"), 0.0);
+    // A click goes to the next place of the selector.
+    h.run_steps(2);
+    let at = h.get_by_role_and_label(Role::Slider, "Oversampling").rect().center();
+    h.hover_at(at);
+    for pressed in [true, false] {
+        h.event(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+        h.run_steps(2);
+    }
+    assert_eq!(now(&h, "oversampling"), 3.0);
+    // Its own bypass is the strip's switch.
+    click(&mut h, "Preamp Bypass", Modifiers::NONE);
+    assert_eq!(all(&h)[3], Some(true));
+}
+
+#[test]
+fn its_window_steps_through_the_presets_and_compares_two_settings() {
+    let mut h = harness(MainWindow::Mix);
+    click(&mut h, "Preamp, preamp settings of Kick", Modifiers::NONE);
+    h.run_steps(4);
+    let now = |h: &Harness<'_, SoundApp>| {
+        let of_kick = of(&h.state().engine.session().tracks[0]).unwrap();
+        (of_kick.params["model"], of_kick.params["drive"])
+    };
+    click(&mut h, "Next preset", Modifiers::NONE);
+    assert_eq!(now(&h), (0.0, 15.0));
+    click(&mut h, "Settings B", Modifiers::NONE);
+    assert_eq!(now(&h), (0.0, 15.0), "the other set starts as the one heard");
+    for _ in 0..4 {
+        click(&mut h, "Next preset", Modifiers::NONE);
+    }
+    assert_eq!(now(&h), (1.0, 20.0));
+    click(&mut h, "Settings A", Modifiers::NONE);
+    assert_eq!(now(&h), (0.0, 15.0));
+    click(&mut h, "Settings B", Modifiers::NONE);
+    assert_eq!(now(&h), (1.0, 20.0));
+    // A value typed after a right click on its knob.
+    let at = h.get_by_role_and_label(Role::Slider, "Mix").rect().center();
+    h.hover_at(at);
+    for pressed in [true, false] {
+        h.event(Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE });
+        h.run_steps(2);
+    }
+    h.event(Event::Text("40".into()));
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(3);
+    assert_eq!(of(&h.state().engine.session().tracks[0]).unwrap().params["mix"], 0.4);
 }
 
 #[test]

@@ -63,6 +63,7 @@ here. The subset uses default_fonts; the parent face uses monochrome_emoji_fonts
 | `assets/theme/` (all files) | Icônes du thème clair, sombre et automatique | images fournies par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/dialogs/` (all files) | Icône de la fenêtre des groupes de pistes | fournie par le propriétaire d'Orion-Studio (declic29), réduite | Orion-Studio |
 | `assets/plug-ins/` (all files) | Images des plug-ins intégrés dans la bibliothèque de plug-ins | captures de leurs fenêtres dans Orion-Studio ; fond et logo de Daft Mug comme `assets/daft_mug/` | Orion-Studio |
+| `assets/vintage-preamp/` (all files) | Façades NOVA et ASTRIA du préampli | https://github.com/declic29/Nova-Astria-AMP-Modeler, `Resources/GUI` | AGPL-3.0 |
 | `assets/dashboard/` (all files) | Nom d'Orion Studio | tiré du modèle fourni par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/intro/` (all files) | Animation d'ouverture : fond, emblème et nom | images fournies par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |
 | `assets/relay/relay-256.png` | Logo de RELAY | fourni par le propriétaire d'Orion-Studio (declic29) | Orion-Studio |

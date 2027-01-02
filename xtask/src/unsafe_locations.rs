@@ -18,7 +18,7 @@ const ALLOWED_CRATE_OVERRIDES: &[(&str, &str)] = &[
     ("crates/engrave/Cargo.toml", "deny"),
     ("crates/guests/Cargo.toml", "deny"),
     ("crates/guitar/Cargo.toml", "deny"),
-    ("crates/valvra/Cargo.toml", "deny"),
+    ("crates/vintage-preamp/Cargo.toml", "deny"),
     ("crates/vst3-host/Cargo.toml", "deny"),
 ];
 
@@ -30,7 +30,7 @@ const ALLOWED_ITEM_OVERRIDES: &[(&str, &str, &str)] = &[
     ("crates/engrave/src/lib.rs", "mod", "ffi"),
     ("crates/guitar/src/lib.rs", "mod", "ffi"),
     ("crates/guests/src/lib.rs", "mod", "ffi"),
-    ("crates/valvra/src/lib.rs", "mod", "ffi"),
+    ("crates/vintage-preamp/src/lib.rs", "mod", "ffi"),
     ("crates/vst3-host/src/lib.rs", "mod", "ffi"),
     ("crates/clap-host/tests/editor_main_thread.rs", "fn", "hand_out_messages"),
     ("crates/vst3-host/tests/common/mod.rs", "fn", "set_fixture_activation_mode"),

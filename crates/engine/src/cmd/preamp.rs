@@ -1,4 +1,4 @@
-//! The preamp of a mixer strip: `mix.preamp` puts Valvra ahead of a track's inserts, turns it on or off or takes it away, for
+//! The preamp of a mixer strip: `mix.preamp` puts ORION Vintage Preamp ahead of a track's inserts, turns it on or off or takes it away, for
 //! one track or many, and `mix.preamp_all` does it for all the tracks that have one, to compare.
 //!
 //! It is kept in a slot of its own beside the inserts (`PREAMP_SLOT`), so it is saved, automated, copied and bounced with the
@@ -6,7 +6,7 @@
 
 use super::{CommandSpec, always, bad, bool_or, tracks_required};
 use crate::{Engine, Result, cmd};
-use orion_dsp::plugins::valvra::{ID, INFO, PRESETS, REALISM, SEEDS};
+use orion_dsp::plugins::vintage_preamp::{ID, INFO, KEPT, PRESETS};
 use orion_model::{Insert, PREAMP_SLOT, Session, Track, TrackId};
 use serde_json::{Value, json};
 
@@ -21,7 +21,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Preamp",
             [],
             None,
-            "{track? | tracks?: [ids] (absent: the selected tracks), on?: bool (absent: flips it), copy_from?: track whose preamp settings they take, preset?: name of one of its own presets, remove?: true takes it off the tracks} — tubes and transformers, ahead of the inserts of each track; its settings are those of slot \"preamp\" → {on, slot, tracks: [ids], skipped: [ids of tracks without a sound of their own]}",
+            "{track? | tracks?: [ids] (absent: the selected tracks), on?: bool (absent: flips it), copy_from?: track whose preamp settings they take, preset?: name of one of its own presets, remove?: true takes it off the tracks} — the circuits of NOVA or ASTRIA (parameter `model`), ahead of the inserts of each track; its settings are those of slot \"preamp\" → {on, slot, tracks: [ids], skipped: [ids of tracks without a sound of their own]}",
             always,
             preamp
         ),
@@ -85,17 +85,14 @@ fn preamp(e: &mut Engine, p: &Value) -> Result<Value> {
             put(e, *t);
         }
         if let Some(from) = &copied {
-            // Each track keeps its own unit: they differ a little, as real ones do.
-            let kept = from.params.iter().filter(|(id, _)| *id != "seed").map(|(id, v)| (id.clone(), json!(v))).collect::<serde_json::Map<_, _>>();
-            set(e, *t, &Value::Object(kept))?;
+            let all = from.params.iter().map(|(id, v)| (id.clone(), json!(v))).collect::<serde_json::Map<_, _>>();
+            set(e, *t, &Value::Object(all))?;
         }
         if let Some(p) = preset {
-            let values = json!({"mode": p.mode, "drive": p.drive, "output": p.output, "mix": p.mix, "seed": p.seed, "cv_mode": p.cv_mode,
-                "input": 0.0, "analyzed": 0.0, "profile": 0, "realism": REALISM.get(p.mode).copied().unwrap_or(0.35), "stages": 0,
-                "input_iron": 0, "output_iron": 0,
-                "tube1": 0, "tube2": 0, "tube3": 0, "tube4": 0, "topology1": 0, "topology2": 0, "topology3": 0, "topology4": 0,
-                "drive1": 0.0, "drive2": 0.0, "drive3": 0.0, "drive4": 0.0, "bias1": 0.0, "bias2": 0.0, "bias3": 0.0, "bias4": 0.0});
-            set(e, *t, &values)?;
+            let value = |id: &str, default: f32| p.values.iter().find(|(of, _)| *of == id).map_or(default, |(_, v)| *v);
+            let theirs = INFO.params.iter().filter(|i| !KEPT.contains(&i.id));
+            let values: serde_json::Map<String, Value> = theirs.map(|i| (i.id.to_owned(), json!(value(i.id, i.default)))).collect();
+            set(e, *t, &Value::Object(values))?;
         }
         if let Some(ins) = insert_of(e, *t) {
             ins.bypass = !on;
@@ -122,10 +119,6 @@ fn put(e: &mut Engine, t: TrackId) {
     for param in INFO.params {
         ins.params.insert(param.id.to_string(), param.default);
     }
-    // No two units are quite alike; a track's is always the same.
-    let unit = (t.0.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) % u64::from(SEEDS);
-    ins.params.insert("seed".into(), unit as f32);
-    ins.params.insert("realism".into(), REALISM[0]);
     if let Some(tr) = e.session_mut().track_mut(t) {
         tr.mixer.inserts.resize(PREAMP_SLOT + 1, None);
         if let Some(place) = tr.mixer.inserts.get_mut(PREAMP_SLOT) {
@@ -193,17 +186,16 @@ mod tests {
         let ids: Vec<u64> = t.iter().map(|t| t.0).collect();
         let r = e.execute(CMD, &json!({"tracks": ids, "on": true})).unwrap();
         assert_eq!(r["skipped"], json!([ids[3]]), "MIDI has no sound");
-        let seeds: Vec<f32> = t[..3].iter().map(|t| of(e.session().track(*t).unwrap()).unwrap().params["seed"]).collect();
-        assert!(seeds[0] != seeds[1] && seeds[1] != seeds[2]);
         assert_eq!(e.execute(ALL, &json!({})).unwrap()["value"], false);
         assert!(!any_on(e.session()));
         assert!(e.execute(CMD, &json!({"track": ids[3]})).is_err());
-        e.execute("mix.insert_param", &json!({"track": ids[0], "slot": "preamp", "param": "mode", "value": 2})).unwrap();
+        e.execute("mix.insert_param", &json!({"track": ids[0], "slot": "preamp", "param": "model", "value": 1})).unwrap();
         e.execute(CMD, &json!({"tracks": [ids[1]], "copy_from": ids[0]})).unwrap();
         let copy = of(e.session().track(t[1]).unwrap()).unwrap();
-        assert_eq!((copy.params["mode"], copy.params["seed"], copy.bypass), (2.0, seeds[1], false));
-        e.execute(CMD, &json!({"track": ids[0], "preset": "punchy kick"})).unwrap();
-        assert_eq!(of(e.session().track(t[0]).unwrap()).unwrap().params["drive"], 1.4);
+        assert_eq!((copy.params["model"], copy.bypass), (1.0, false));
+        e.execute(CMD, &json!({"track": ids[0], "preset": "nova - parallel"})).unwrap();
+        let first = &of(e.session().track(t[0]).unwrap()).unwrap().params;
+        assert_eq!((first["model"], first["drive"], first["mix"]), (0.0, 30.0, 0.35));
         assert!(e.execute(CMD, &json!({"track": ids[0], "preset": "x"})).is_err());
     }
 
@@ -220,5 +212,27 @@ mod tests {
         assert_eq!(state(&e, t[0]), Some(true));
         assert_eq!(state(&e, t[1]), None);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_session_with_the_preamp_there_was_opens_with_this_one() {
+        let (mut e, t) = session();
+        e.execute(CMD, &json!({"tracks": [t[0].0, t[1].0], "on": true})).unwrap();
+        e.execute(CMD, &json!({"track": t[1].0, "on": false})).unwrap();
+        for t in &t[..2] {
+            let tr = e.session_mut().track_mut(*t).unwrap();
+            let ins = tr.mixer.inserts[PREAMP_SLOT].as_mut().unwrap();
+            (ins.plugin, ins.preset) = ("valvra".into(), "Punchy Kick".into());
+            ins.params = [("drive".to_owned(), 2.0), ("seed".to_owned(), 5.0)].into();
+            let param = orion_model::AutoParam::Plugin { slot: PREAMP_SLOT as u8, param: "drive".into() };
+            tr.automation.push(orion_model::AutomationLane::new(param));
+        }
+        let s = Session::from_json(&e.session().to_json().unwrap()).unwrap();
+        for (t, on) in [(t[0], true), (t[1], false)] {
+            let tr = s.track(t).unwrap();
+            let now = of(tr).unwrap();
+            assert_eq!((now.plugin.as_str(), is_on(tr), now.params.len()), (ID, on, 0));
+            assert!(tr.automation.iter().all(|l| !matches!(l.param, orion_model::AutoParam::Plugin { .. })));
+        }
     }
 }

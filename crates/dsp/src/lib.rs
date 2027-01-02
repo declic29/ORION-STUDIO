@@ -713,7 +713,7 @@ mod trait_default_tests {
         for info in plugins() {
             for param in info.params {
                 let mut p = create(info.id).unwrap();
-                p.set_offline(info.id == plugins::valvra::ID);
+                p.set_offline(info.id == plugins::vintage_preamp::ID);
                 p.prepare(48_000.0, 512, 2);
                 // RELAY has none until it goes somewhere, and a look-ahead none without its limiter.
                 for id in ["send_to", "return_from", "latency", "limiter", "mb_on", "img_on", "lim_on"] {
@@ -722,7 +722,7 @@ mod trait_default_tests {
                 let mut latency = |v| {
                     p.set_param(param.id, v);
                     // The preamp changes its circuit once its knobs rest, and the mastering chain between two fades.
-                    let slow = [plugins::valvra::ID, plugins::guests::mastering::ID].contains(&info.id);
+                    let slow = [plugins::vintage_preamp::ID, plugins::guests::mastering::ID].contains(&info.id);
                     (0..if slow { 10 } else { 1 }).for_each(|_| p.process(&mut vec![vec![0.0; 512]; 2], 512));
                     p.latency()
                 };

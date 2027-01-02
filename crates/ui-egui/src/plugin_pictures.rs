@@ -55,7 +55,7 @@ const SHIPPED: &[(&str, &[u8])] = &[
     shipped!("this_is_the_voice", "this_is_the_voice.jpg"),
     shipped!("clap:com.hamelatoire.transient-shaper", "transient-shaper.jpg"),
     shipped!("tube_channel", "tube_channel.jpg"),
-    shipped!("valvra", "valvra.jpg"),
+    shipped!("vintage_preamp", "vintage_preamp.jpg"),
 ];
 
 type Slot = (orion_model::TrackId, usize);
@@ -287,7 +287,7 @@ mod tests {
         let pack = orion_engine::pack::MENUS.iter().flat_map(|(_, list)| *list).map(|p| match p.found {
             orion_engine::pack::Found::Clap(id) | orion_engine::pack::Found::BuiltIn(id) => id,
         });
-        for id in pack.chain([orion_dsp::plugins::relay::ID, orion_dsp::plugins::valvra::ID]) {
+        for id in pack.chain([orion_dsp::plugins::relay::ID, orion_dsp::plugins::vintage_preamp::ID]) {
             assert!(SHIPPED.iter().any(|(of, _)| *of == id), "{id} has no picture in assets/plug-ins");
         }
         let settings = std::env::temp_dir().join(format!("orion-shipped-pictures-{}", std::process::id()));

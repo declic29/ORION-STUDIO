@@ -24,12 +24,12 @@ pub(crate) use plugins::{
 };
 mod step_grid;
 pub(crate) use step_grid::{VELOCITY_GESTURE, has_keyboard as step_grid_has_keyboard};
+mod chassis;
 mod guests;
 mod guitar;
 mod space_verb;
 mod tracks;
 mod transport;
-mod valvra;
 
 use about::about;
 pub use clips::clip_list;

@@ -316,6 +316,23 @@ fn yes() -> bool {
 }
 
 impl Track {
+    /// The preamp of sessions up to 0.22 was another one. Its place is kept, on or off as it was, by the one there is now,
+    /// at the settings that one starts with: none of the old ones mean anything to it, nor do the curves drawn for them.
+    pub(crate) fn replace_old_preamp(&mut self) {
+        const OLD: &str = "valvra";
+        const NOW: &str = "vintage_preamp";
+        for (slot, place) in self.mixer.inserts.iter_mut().enumerate() {
+            if let Some(old) = place.as_mut().filter(|i| i.plugin == OLD) {
+                *old = crate::Insert { bypass: old.bypass, active: old.active, ..crate::Insert::new(NOW) };
+                let of_it = |p: &crate::AutoParam| matches!(p, crate::AutoParam::Plugin { slot: s, .. } if usize::from(*s) == slot);
+                self.automation.retain(|l| !of_it(&l.param));
+                if crate::AutoParam::parse(&self.view).is_some_and(|p| of_it(&p)) {
+                    self.view = "volume".into();
+                }
+            }
+        }
+    }
+
     pub fn new(id: TrackId, name: impl Into<String>, kind: TrackKind, format: ChannelFormat, color: [u8; 3]) -> Self {
         let name = name.into();
         let format = if kind.is_midi() && kind == TrackKind::Midi { ChannelFormat::Mono } else { format };

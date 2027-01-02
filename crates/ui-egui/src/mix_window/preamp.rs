@@ -1,4 +1,4 @@
-//! A strip's preamp: a switch, and its circuit's name, which opens its window. Alt reaches all the tracks, Alt+Shift the
+//! A strip's preamp: a switch, and its model's name, which opens its window. Alt reaches all the tracks, Alt+Shift the
 //! selected ones, as on the insert slots.
 
 use super::modifiers::{ALL_TRACKS, SELECTED_TRACKS};
@@ -7,7 +7,7 @@ use crate::localization::text;
 use crate::theme::{Tokens, regular};
 use crate::widgets::{icon_button, inset, show_focus};
 use egui::{Rect, Sense, Ui, pos2, vec2};
-use orion_dsp::plugins::valvra::MODES;
+use orion_dsp::plugins::vintage_preamp::MODELS;
 use orion_engine::cmd::preamp::{is_on, of, takes_one};
 use orion_model::{PREAMP_SLOT, Track, TrackId};
 use serde_json::{Value, json};
@@ -59,8 +59,8 @@ pub(crate) fn controls(app: &mut SoundApp, ui: &mut Ui, track: &Track, r: Rect) 
     let face = if tall { Rect::from_min_max(pos2(r.min.x + 2.0, r.min.y + 18.0), r.max - vec2(2.0, 2.0)) } else { r.with_min_x(r.min.x + 20.0) };
     let resp = ui.interact(face, ui.scope_id().with(("preamp", id.0)), Sense::click());
     let now = of(track);
-    let mode = now.and_then(|i| i.params.get("mode")).map_or(0, |m| m.round().max(0.0) as usize);
-    let shown = if now.is_some() { MODES.get(mode).copied().unwrap_or("Preamp") } else { "Preamp" };
+    let model = now.and_then(|i| i.params.get("model")).map_or(0, |m| m.round().max(0.0) as usize);
+    let shown = if now.is_some() { MODELS.get(model).copied().unwrap_or("Preamp") } else { "Preamp" };
     let shown = text(shown);
     let label = crate::localized_format!("{circuit}, preamp settings of {track}", circuit = shown, track = track.name);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
@@ -72,7 +72,7 @@ pub(crate) fn controls(app: &mut SoundApp, ui: &mut Ui, track: &Track, r: Rect) 
     if resp.clicked() {
         open(app, id);
     }
-    let resp = resp.on_hover_text(text("Opens the preamp: tubes, transformers and their distortion"));
+    let resp = resp.on_hover_text(text("Opens the preamp: NOVA or ASTRIA, their transformers and their saturation"));
     resp.context_menu(|ui| menu(app, ui, track));
 }
 

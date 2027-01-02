@@ -3,7 +3,7 @@
 //!
 //! Every change goes through `mix.insert_param` and `mix.insert_params`, so it undoes, automates and scripts like any edit.
 
-use super::valvra::within;
+use super::chassis::within;
 use crate::SoundApp;
 use crate::localization::text as tr;
 use crate::theme::{bold, mono, regular};
@@ -108,7 +108,7 @@ pub(super) fn show(app: &mut SoundApp, ui: &mut Ui, tid: TrackId, slot: usize, i
     let mode = Mode::from_index(at.round().max(0.0) as usize);
     let cx = Cx { tid, slot, ins, mode, pal: palette(mode.index()).map(color), live: live(ID, tid.0, slot) };
     egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-        super::valvra::dress(ui);
+        super::chassis::dress(ui);
         ui.visuals_mut().selection.bg_fill = cx.pal[1].gamma_multiply(0.45);
         let (r, _) = ui.allocate_exact_size(SIZE, Sense::hover());
         rounded_vgradient(ui.painter(), r, 8.0, Color32::from_rgb(12, 16, 32), Color32::from_rgb(4, 5, 11));
@@ -451,13 +451,13 @@ fn knob(app: &mut SoundApp, ui: &mut Ui, cx: &Cx<'_>, (id, name): (ParamId, &str
     resp.widget_info(|| egui::WidgetInfo::slider(true, f64::from(v), tr(name)));
     crate::widgets::say_value(&resp, || value(id, v));
     title(ui, cell, name, resp.hovered() || resp.dragged());
-    let mut x = super::valvra::turned(ui, p, &resp, v);
+    let mut x = super::chassis::turned(ui, p, &resp, v);
     let at = p.to_normalized(x);
     if resp.hovered() || resp.dragged() || side > 60.0 {
         ui.painter().circle_filled(round.center(), side * 0.5 + 6.0, cx.pal[1].gamma_multiply(0.10));
     }
     let glow = color(mix(palette(cx.mode.index())[0], palette(cx.mode.index())[1], 0.35 + 0.65 * at));
-    super::valvra::face(ui.painter(), round, at, glow);
+    super::chassis::face(ui.painter(), round, at, glow);
     show_focus(ui.painter(), round, &resp);
     let mut number = f64::from(x);
     let field = Rect::from_center_size(pos2(cell.center().x, cell.bottom() - 16.0), vec2(cell.width().min(72.0) - 2.0, 18.0));

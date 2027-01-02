@@ -870,6 +870,7 @@ impl Session {
         truncate_chars(&mut self.name, MAX_NAME_CHARS);
         truncate_chars(&mut self.comments, MAX_COMMENT_CHARS);
         for t in &mut self.tracks {
+            t.replace_old_preamp();
             t.mixer.sanitize();
             truncate_chars(&mut t.name, MAX_NAME_CHARS);
             truncate_chars(&mut t.comments, MAX_COMMENT_CHARS);

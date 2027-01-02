@@ -19,8 +19,8 @@ pub enum PluginView {
     Relay,
     /// Daft Mug's own window: the 16 pads and the settings of the one on show.
     DaftMug,
-    /// Valvra's own window: the preamp of a mixer strip.
-    Valvra,
+    /// ORION Vintage Preamp's own window: the face of NOVA or ASTRIA.
+    VintagePreamp,
     /// The guitar rig's own window: its chain of pedals and amplifiers.
     Guitar,
     /// Space Verb's own window: the picture of its decay and the settings of its space.

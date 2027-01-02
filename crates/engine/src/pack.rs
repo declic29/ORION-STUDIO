@@ -276,7 +276,7 @@ mod tests {
                 "skunk",
                 "ash_headphones",
                 "space_verb",
-                "valvra",
+                "vintage_preamp",
                 "guitar_rig",
                 "relay",
                 "daft_mug"

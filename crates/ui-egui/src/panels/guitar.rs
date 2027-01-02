@@ -7,7 +7,7 @@ mod chain;
 mod knobs;
 mod tuner;
 
-use super::valvra::{dress, face, within};
+use super::chassis::{dress, face, within};
 use crate::SoundApp;
 use crate::localization::{guitar_text as word, text as tr};
 use crate::theme::{bold, mono, regular};

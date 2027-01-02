@@ -212,9 +212,9 @@ Le code d'Orion-Studio est ouvert, et une partie vient d'autres auteurs, dont le
 [NOTICE](NOTICE) et [ATTRIBUTION.md](ATTRIBUTION.md).
 
 - **Le code principal** est sous licence [MIT](LICENSE-MIT) ou [Apache-2.0](LICENSE-APACHE), au choix.
-- **Deux parties ont leur propre licence** : [Orion Guitar](crates/guitar), tirée de Soundshed Guitar, est sous AGPL-3.0, et le
-  [préampli](crates/valvra), tiré de Valvra, sous GPL-3.0. L'application construite avec elles se distribue donc, dans son
-  ensemble, sous AGPL-3.0, avec son code source.
+- **Deux parties sont sous AGPL-3.0** : [Orion Guitar](crates/guitar), tirée de Soundshed Guitar, et le
+  [préampli NOVA / ASTRIA](crates/vintage-preamp), tiré d'ORION Vintage Preamp. L'application construite avec elles se
+  distribue donc, dans son ensemble, sous AGPL-3.0, avec son code source.
 - **La gravure des partitions** vient de [Verovio](https://github.com/rism-digital/verovio) (LGPL-3.0).
 
 VST et ASIO sont des marques de Steinberg Media Technologies GmbH. ARA est une marque de Celemony Software GmbH.
